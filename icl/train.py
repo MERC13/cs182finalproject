@@ -4,10 +4,12 @@
 
 --power p replaces Muon's Newton-Schulz step by the spectral knob (p = 0: exact orthogonalization).
 --stop-at e ends the run at the first evaluation whose error after 40 examples is at most e.
+--resume saves a checkpoint (.ckpt) every 1,000 steps and, when restarted, continues from the last one.
 """
 import argparse
 import json
 import math
+import os
 
 import numpy as np
 import torch
@@ -19,6 +21,7 @@ from .optim import make_optimizer
 
 D, N = 20, 41  # input dimension; 40 examples and a query
 BATCH, WARMUP = 64, 100
+CKPT_EVERY = 1000  # steps between checkpoints of a --resume run
 EVAL_SEED = 30000
 SHIFTS = (0.0, -1.0, -0.5, 0.25, 0.5, 0.75, 1.0)
 
@@ -87,6 +90,7 @@ def main():
     ap.add_argument("--clip", type=float, default=0.0, help="gradient-norm clipping (0: off)")
     ap.add_argument("--steps", type=int, required=True)
     ap.add_argument("--stop-at", type=float, default=0.0, help="stop once the error after 40 examples reaches this")
+    ap.add_argument("--resume", action="store_true", help="checkpoint, and continue from the last checkpoint")
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--device", default="cpu")
@@ -110,7 +114,17 @@ def main():
             json.dump(log, f)
 
     losses, evals = [], eval_steps(a.steps)
-    for step in range(a.steps + 1):
+    ckpt, start = a.out.replace(".json", ".ckpt"), 0
+    if a.resume and os.path.exists(ckpt):
+        c = torch.load(ckpt, weights_only=False)
+        model.load_state_dict(c["model"])
+        opt.load_state_dict(c["opt"])
+        sampler.g.set_state(c["rng"])
+        log, losses, start = c["log"], c["losses"], c["step"]
+    for step in range(start, a.steps + 1):
+        if a.resume and step % CKPT_EVERY == 0 and step > start:
+            torch.save(dict(step=step, model=model.state_dict(), opt=opt.state_dict(), rng=sampler.g.get_state(),
+                            log=log, losses=losses), ckpt)
         if step in evals:
             rec = dict(step=step, train_loss=rounded(np.mean(losses) / D) if losses else None)
             rec.update(evaluate(model, ev, ref_names, ref_preds, shift=step % 100 == 0 or step == a.steps))
