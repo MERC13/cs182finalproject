@@ -3,6 +3,7 @@
   python -m icl.train --opt muon --lr 0.007 --steps 3000 --seed 10 --out runs/garg_scale/muon_s10.json
 
 --power p replaces Muon's Newton-Schulz step by the spectral knob (p = 0: exact orthogonalization).
+--stop-at e ends the run at the first evaluation whose error after 40 examples is at most e.
 """
 import argparse
 import json
@@ -23,8 +24,9 @@ SHIFTS = (0.0, -1.0, -0.5, 0.25, 0.5, 0.75, 1.0)
 
 
 def eval_steps(steps):
-    """Every 100 steps, every 50 up to step 2,000, and steps 25 and 50."""
-    return {25, 50} | set(range(0, steps + 1, 100)) | set(range(0, min(2000, steps) + 1, 50))
+    """Steps 25 and 50, every 50 up to step 2,000, every 100 up to 4,000, then every 1,000."""
+    return ({25, 50} | set(range(0, min(2000, steps) + 1, 50)) | set(range(0, min(4000, steps) + 1, 100))
+            | set(range(4000, steps + 1, 1000)))
 
 
 @torch.no_grad()
@@ -84,6 +86,7 @@ def main():
     ap.add_argument("--power", type=float, default=None, help="spectral knob for Muon")
     ap.add_argument("--clip", type=float, default=0.0, help="gradient-norm clipping (0: off)")
     ap.add_argument("--steps", type=int, required=True)
+    ap.add_argument("--stop-at", type=float, default=0.0, help="stop once the error after 40 examples reaches this")
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--device", default="cpu")
@@ -115,7 +118,7 @@ def main():
             losses = []
             if step % 500 == 0:
                 save()
-        if step == a.steps:
+        if step == a.steps or (step in evals and log["evals"][-1]["test_err_k"][-1] <= a.stop_at):
             log["status"] = "done"
             break
         for g, lr in zip(opt.param_groups, base_lr):
