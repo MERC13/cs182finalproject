@@ -3,8 +3,9 @@
   python -m icl.train --opt muon --lr 0.007 --steps 3000 --seed 10 --out runs/garg_scale/muon_s10.json
 
 --power p replaces Muon's Newton-Schulz step by the spectral knob (p = 0: exact orthogonalization).
---stop-at e ends the run at the first evaluation whose error after 40 examples is at most e.
---resume saves a checkpoint (.ckpt) every 1,000 steps and, when restarted, continues from the last one.
+--stop-at e ends the run at the first evaluation whose error after 40 examples is at most e; that last evaluation
+  also logs the gains and shifted-query errors.
+--resume saves a checkpoint (.ckpt) every 100 steps and, when restarted, continues from the last one.
 """
 import argparse
 import json
@@ -21,7 +22,7 @@ from .optim import make_optimizer
 
 D, N = 20, 41  # input dimension; 40 examples and a query
 BATCH, WARMUP = 64, 100
-CKPT_EVERY = 1000  # steps between checkpoints of a --resume run
+CKPT_EVERY = 100  # steps between checkpoints of a --resume run
 EVAL_SEED = 30000
 SHIFTS = (0.0, -1.0, -0.5, 0.25, 0.5, 0.75, 1.0)
 
@@ -124,10 +125,14 @@ def main():
     for step in range(start, a.steps + 1):
         if a.resume and step % CKPT_EVERY == 0 and step > start:
             torch.save(dict(step=step, model=model.state_dict(), opt=opt.state_dict(), rng=sampler.g.get_state(),
-                            log=log, losses=losses), ckpt)
+                            log=log, losses=losses), ckpt + ".part")
+            os.replace(ckpt + ".part", ckpt)  # a run killed while saving keeps its previous checkpoint
         if step in evals:
             rec = dict(step=step, train_loss=rounded(np.mean(losses) / D) if losses else None)
-            rec.update(evaluate(model, ev, ref_names, ref_preds, shift=step % 100 == 0 or step == a.steps))
+            full = step % 100 == 0 or step == a.steps
+            rec.update(evaluate(model, ev, ref_names, ref_preds, shift=full))
+            if not full and rec["test_err_k"][-1] <= a.stop_at:  # the run stops here: log everything
+                rec.update(evaluate(model, ev, ref_names, ref_preds, shift=True))
             log["evals"].append(rec)
             losses = []
             if step % 500 == 0:
