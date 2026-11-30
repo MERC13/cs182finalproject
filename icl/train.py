@@ -3,15 +3,11 @@
   python -m icl.train --opt muon --lr 0.007 --steps 3000 --seed 10 --out runs/garg_scale/muon_s10.json
 
 --power p replaces Muon's Newton-Schulz step by the spectral knob (p = 0: exact orthogonalization).
---stop-at e ends the run at the first evaluation whose error after 40 examples is at most e; that last evaluation
-  also logs the gains and shifted-query errors.
---resume saves a checkpoint (.ckpt) every 100 steps and, when restarted, continues from the last one.
 --threads n trains on n CPU threads (default 1); a run reproduces exactly only with the same number.
 """
 import argparse
 import json
 import math
-import os
 
 import numpy as np
 import torch
@@ -23,15 +19,13 @@ from .optim import make_optimizer
 
 D, N = 20, 41  # input dimension; 40 examples and a query
 BATCH, WARMUP = 64, 100
-CKPT_EVERY = 100  # steps between checkpoints of a --resume run
 EVAL_SEED = 30000
 SHIFTS = (0.0, -1.0, -0.5, 0.25, 0.5, 0.75, 1.0)
 
 
 def eval_steps(steps):
-    """Steps 25 and 50, every 50 up to step 2,000, every 100 up to 4,000, then every 1,000."""
-    return ({25, 50} | set(range(0, min(2000, steps) + 1, 50)) | set(range(0, min(4000, steps) + 1, 100))
-            | set(range(4000, steps + 1, 1000)))
+    """Every 100 steps, every 50 up to step 2,000, and steps 25 and 50."""
+    return {25, 50} | set(range(0, steps + 1, 100)) | set(range(0, min(2000, steps) + 1, 50))
 
 
 @torch.no_grad()
@@ -91,8 +85,6 @@ def main():
     ap.add_argument("--power", type=float, default=None, help="spectral knob for Muon")
     ap.add_argument("--clip", type=float, default=0.0, help="gradient-norm clipping (0: off)")
     ap.add_argument("--steps", type=int, required=True)
-    ap.add_argument("--stop-at", type=float, default=0.0, help="stop once the error after 40 examples reaches this")
-    ap.add_argument("--resume", action="store_true", help="checkpoint, and continue from the last checkpoint")
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--device", default="cpu")
@@ -117,29 +109,15 @@ def main():
             json.dump(log, f)
 
     losses, evals = [], eval_steps(a.steps)
-    ckpt, start = a.out.replace(".json", ".ckpt"), 0
-    if a.resume and os.path.exists(ckpt):
-        c = torch.load(ckpt, weights_only=False)
-        model.load_state_dict(c["model"])
-        opt.load_state_dict(c["opt"])
-        sampler.g.set_state(c["rng"])
-        log, losses, start = c["log"], c["losses"], c["step"]
-    for step in range(start, a.steps + 1):
-        if a.resume and step % CKPT_EVERY == 0 and step > start:
-            torch.save(dict(step=step, model=model.state_dict(), opt=opt.state_dict(), rng=sampler.g.get_state(),
-                            log=log, losses=losses), ckpt + ".part")
-            os.replace(ckpt + ".part", ckpt)  # a run killed while saving keeps its previous checkpoint
+    for step in range(a.steps + 1):
         if step in evals:
             rec = dict(step=step, train_loss=rounded(np.mean(losses) / D) if losses else None)
-            full = step % 100 == 0 or step == a.steps
-            rec.update(evaluate(model, ev, ref_names, ref_preds, shift=full))
-            if not full and rec["test_err_k"][-1] <= a.stop_at:  # the run stops here: log everything
-                rec.update(evaluate(model, ev, ref_names, ref_preds, shift=True))
+            rec.update(evaluate(model, ev, ref_names, ref_preds, shift=step % 100 == 0 or step == a.steps))
             log["evals"].append(rec)
             losses = []
             if step % 500 == 0:
                 save()
-        if step == a.steps or (step in evals and log["evals"][-1]["test_err_k"][-1] <= a.stop_at):
+        if step == a.steps:
             log["status"] = "done"
             break
         for g, lr in zip(opt.param_groups, base_lr):

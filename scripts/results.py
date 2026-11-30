@@ -1,7 +1,11 @@
-"""Every number quoted in the paper, from the logs in runs/, in the order the paper uses them.
+"""Every number quoted in the paper, computed from the logs in runs/ in about a minute.
 
   python scripts/results.py
+
+The sections follow the paper, and each header names the section, figure or table it supports. The last section is
+a robustness check that the paper does not quote.
 """
+import functools
 import math
 import os
 import sys
@@ -16,7 +20,8 @@ from icl.data import spectrum  # noqa: E402
 from icl.model import GPT2  # noqa: E402
 
 ARMS = ["SGD", "AdamW", "Muon", "Muon, p = 1", "Muon, p = 0"]
-LEVELS = (0.05, 0.04, 0.03)
+LEVELS = (0.05, 0.04, 0.03)  # the matched errors
+ONSET = (0.5, 0.3, 0.2, 0.15, 0.1, 0.07)  # higher errors, earlier in training: when do the differences appear?
 
 
 def header(title):
@@ -25,28 +30,6 @@ def header(title):
 
 def per_seed(values):
     return " ".join(f"{v:+.3f}" for v in values) + f"  (> 0 in {sum(v > 0 for v in values)}/{len(values)})"
-
-
-def setup():
-    header("Methods")
-    lam = spectrum(20)
-    print(f"strongest / weakest direction variance: {lam[0] / lam[-1]:.0f}; top two directions: "
-          f"{lam[:2].sum() / lam.sum():.0%} of the variance")
-    model = GPT2()
-    total = sum(p.numel() for p in model.parameters())
-    hidden = sum(p.numel() for n, p in model.named_parameters() if n.startswith("blocks.") and p.ndim == 2)
-    print(f"GPT-2 parameters: {total / 1e6:.1f}M, of which {1 - hidden / total:.1%} are trained by AdamW under Muon")
-
-
-def speed():
-    header("3.1 First step at each matched error (seeds 10-14)")
-    for level in LEVELS:
-        cells = []
-        for arm in ARMS:
-            steps = [run(arm, s).first_step(level) for s in SEEDS]
-            if None not in steps:
-                cells.append(f"{arm} {np.mean(steps):.0f} ({','.join(map(str, steps))})")
-        print(f"  error {level}: " + "   ".join(cells))
 
 
 def paired_t(d):
@@ -72,6 +55,7 @@ def ridge_refined(dist):
     return d[i]
 
 
+@functools.lru_cache(maxsize=None)
 def scores(arm, seed, level):
     """At the matched error: probe score and gain averaged over directions 3-20, and distances to the nearest
     reference of each family."""
@@ -80,39 +64,62 @@ def scores(arm, seed, level):
     if f is None:
         return None
     dist = {k: r.at(v, level) for k, v in r.dist.items()}
-    return dict(probe=f[2:].mean(), gain=r.gain_at(level)[2:].mean(), learned=int((f > 0.5).sum()), f=f,
-                r2=r.at(r.gain_r2, level, r.gain_rows),
+    return dict(probe=f[2:].mean(), gain=r.gain_at(level)[2:].mean(), f=f, r2=r.at(r.gain_r2, level, r.gain_rows),
                 pcr=nearest(dist, "pcr_"), ridge=nearest(dist, "ridge_"), gd=min(nearest(dist, "gdpre_"), dist["gd1"]),
                 ridge_fine=ridge_refined(dist),
                 nearest_m=min((k for k in dist if k.startswith("pcr_")), key=dist.get)[4:],
                 nearest_a=min((k for k in dist if k.startswith("ridge_")), key=dist.get)[6:])
 
 
-def targets():
-    header("2.4 Matched errors: error at each run's last step, and the nearest PCR_m at errors 0.05-0.03")
+def setup():
+    header("Section 2.1: the task and the model")
+    lam = spectrum(20)
+    print(f"  strongest / weakest direction variance: {lam[0] / lam[-1]:.0f}; top two directions: "
+          f"{lam[:2].sum() / lam.sum():.0%} of the variance")
+    model = GPT2()
+    total = sum(p.numel() for p in model.parameters())
+    hidden = sum(p.numel() for n, p in model.named_parameters() if n.startswith("blocks.") and p.ndim == 2)
+    print(f"  GPT-2 parameters: {total / 1e6:.1f}M, of which {1 - hidden / total:.1%} are trained by AdamW under Muon")
+
+
+def matched_errors():
+    header("Section 2.3: why the matched errors are 0.05, 0.04 and 0.03 (each run's last error, the matched errors "
+           "every seed reaches, and how many directions the nearest PCR uses there)")
     for arm in ARMS:
         last = [run(arm, s).err[-1] for s in SEEDS]
         reached = ", ".join(f"{lv} in {sum(run(arm, s).first_step(lv) is not None for s in SEEDS)}/{len(SEEDS)}"
                             for lv in LEVELS)
         print(f"  {arm:12s} last error {min(last):.3f}-{max(last):.3f}; reaches {reached}")
     m = [int(x["nearest_m"]) for arm in ARMS for s in SEEDS for lv in LEVELS if (x := scores(arm, s, lv))]
-    print(f"  nearest PCR_m over every arm, seed and error 0.05-0.03: m = {min(m)}-{max(m)} of 20")
+    print(f"  nearest PCR_m over every arm, seed and matched error: m = {min(m)}-{max(m)} of 20")
+
+
+def speed():
+    header("Section 3.1 and Figure 2b: first step at each matched error (mean, then seeds 10-14)")
+    for level in LEVELS:
+        cells = []
+        for arm in ARMS:
+            steps = [run(arm, s).first_step(level) for s in SEEDS]
+            if None not in steps:
+                cells.append(f"{arm} {np.mean(steps):.0f} ({','.join(map(str, steps))})")
+        print(f"  error {level}: " + "   ".join(cells))
 
 
 def algorithm():
     S = {(arm, s, lv): scores(arm, s, lv) for arm in ARMS for s in SEEDS for lv in LEVELS}
     keys = (("probe", "probe score"), ("gain", "gain"), ("pcr", "distance to PCR"), ("ridge", "distance to ridge"))
-    header("3.2-3.3 and Table 1, at error 0.04: mean +- s.d. over seeds (probe score and gain: directions 3-20)")
+    header("Table 1 and Sections 3.2-3.3, at error 0.04: mean +- s.d. over seeds (probe score and gain: directions "
+           "3-20), the nearest PCR_m and ridge alpha (Figure 3a), and paired differences")
     for arm in ARMS:
         v = lambda k: np.array([S[arm, s, 0.04][k] for s in SEEDS])
         print(f"  {arm:12s} " + "  ".join(f"{name} {v(k).mean():.3f} +- {v(k).std(ddof=1):.3f}" for k, name in keys)
-              + f"  | learned (f > 0.5) {sorted(set(v('learned').tolist()))}, nearest PCR_m m = "
-              f"{sorted(set(v('nearest_m').tolist()), key=int)}, ridge alpha = {sorted(set(v('nearest_a').tolist()))}")
+              + f"  | nearest PCR_m m = {sorted(set(v('nearest_m').tolist()), key=int)}, ridge alpha = "
+              f"{sorted(set(v('nearest_a').tolist()))}")
     for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1"), ("Muon", "SGD")):
         for k, name in keys:
             d = [S[a, s, 0.04][k] - S[b, s, 0.04][k] for s in SEEDS]
             print(f"  {a} - {b}, {name}: mean {np.mean(d):+.3f}; per seed {per_seed(d)}")
-    header("Errors 0.05, 0.04 and 0.03 together (seed-error pairs)")
+    header("Sections 3.2-3.3: errors 0.05, 0.04 and 0.03 together (15 seed-error pairs)")
     for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1"), ("Muon", "SGD")):
         pairs = [(S[a, s, lv], S[b, s, lv]) for s in SEEDS for lv in LEVELS if S[a, s, lv] and S[b, s, lv]]
         print(f"  {a} vs {b}: probe score higher in {sum(x['probe'] > y['probe'] for x, y in pairs)}/{len(pairs)}, "
@@ -125,53 +132,53 @@ def algorithm():
         print(f"  error {lv}: " + "   ".join(cells))
     for arm in ARMS:
         reads = [S[arm, s, lv] for s in SEEDS for lv in LEVELS if S[arm, s, lv]]
-        print(f"  {arm:12s} closer to ridge than to PCR in {sum(x['pcr'] > x['ridge'] for x in reads)}/{len(reads)}"
-              f"; with alpha refined between grid points {sum(x['pcr'] > x['ridge_fine'] for x in reads)}/{len(reads)}")
+        print(f"  {arm:12s} closer to ridge than to PCR in {sum(x['pcr'] > x['ridge'] for x in reads)}/{len(reads)}")
     lead = np.mean([S["Muon", s, 0.04]["f"] - S["AdamW", s, 0.04]["f"] for s in SEEDS], 0)
     print(f"  Muon - AdamW probe score, summed over directions 12-15: {lead[11:15].sum():+.2f}; over the other "
           f"directions 3-20: {lead[2:11].sum() + lead[15:].sum():+.2f}")
     print(f"  linear fits behind the gains: R^2 >= {min(x['r2'] for x in S.values() if x):.4f} at every matched read")
-    far = [S[arm, s, 0.04]["gd"] / min(S[arm, s, 0.04]["pcr"], S[arm, s, 0.04]["ridge"]) for arm in ARMS for s in SEEDS]
+    far = [x["gd"] / min(x["pcr"], x["ridge"]) for x in (S[arm, s, 0.04] for arm in ARMS for s in SEEDS)]
     print(f"  one-step gradient descent (nearest variant) is {min(far):.0f}-{max(far):.0f} times farther than PCR or ridge")
 
 
-def onset(levels=(0.5, 0.3, 0.2, 0.15, 0.1, 0.07) + LEVELS):
-    header("3.3 When the difference appears: AdamW and Muon at higher errors (seeds closer to ridge than to PCR, "
-           "on the grid / with alpha refined; nearest ridge alpha; Muon - AdamW probe score)")
-    for lv in levels:
-        S = {(arm, s): scores(arm, s, lv) for arm in ("AdamW", "Muon") for s in SEEDS}
+def onset():
+    header("Section 3.3: when the differences appear (seeds closer to ridge than to PCR, nearest ridge alpha, "
+           "Muon - AdamW probe score)")
+    for lv in ONSET + LEVELS:
         cells = []
         for arm in ("AdamW", "Muon"):
-            x = [S[arm, s] for s in SEEDS]
+            x = [scores(arm, s, lv) for s in SEEDS]
             alphas = sorted({float(y["nearest_a"]) for y in x})
-            cells.append(f"{arm} {sum(y['pcr'] > y['ridge'] for y in x)}/{len(x)} / "
-                         f"{sum(y['pcr'] > y['ridge_fine'] for y in x)}/{len(x)}, alpha {alphas[0]:g}-{alphas[-1]:g}")
-        d = [S["Muon", s]["probe"] - S["AdamW", s]["probe"] for s in SEEDS]
+            cells.append(f"{arm} {sum(y['pcr'] > y['ridge'] for y in x)}/{len(x)}, alpha {alphas[0]:g}-{alphas[-1]:g}")
+        d = [scores("Muon", s, lv)["probe"] - scores("AdamW", s, lv)["probe"] for s in SEEDS]
         cells.append(f"Muon - AdamW probe score {np.mean(d):+.3f} (> 0 in {sum(v > 0 for v in d)}/{len(d)})")
         print(f"  error {lv:<5}: " + "   ".join(cells))
 
 
 def shifts(level=0.04):
-    header(f"3.4 Shifted queries at error {level}")
+    header(f"Section 3.4 and Figure 4: shifted queries at error {level}")
     q = {(arm, s): run(arm, s).shift_at(level) for arm in ARMS for s in SEEDS}
     print("  error / AdamW's, range over seeds, for each shift t (t < 0: common-ward, t > 0: rare-ward)")
-    for arm in ("Muon", "Muon, p = 0", "Muon, p = 1", "SGD"):
+    for arm in ("Muon", "Muon, p = 0", "Muon, p = 1"):
         ratio = np.array([q[arm, s] / q["AdamW", s] for s in SEEDS])
         print(f"  {arm:12s} " + "  ".join(f"t={t:+g}: {ratio[:, i].min():.2f}-{ratio[:, i].max():.2f}"
                                            f" (lower in {(ratio[:, i] < 1).sum()}/{len(SEEDS)})"
                                            for i, t in sorted(enumerate(SHIFTS), key=lambda x: x[1]) if t != 0))
-    for tt in (-1.0, 1.0):
-        i = SHIFTS.index(tt)
-        base = np.mean([q["AdamW", s][i] for s in SEEDS])
-        d = [q["Muon", s][i] - q["AdamW", s][i] for s in SEEDS]
-        t, p = paired_t(d)
-        print(f"  t = {tt:+g}: AdamW's error {base:.3f}; Muon - AdamW {np.mean(d):+.4f} "
-              f"({np.mean(d) / base:+.0%}), paired t = {t:+.1f}, one-sided p = {p:.3f}")
+    print("  error - AdamW's at the strongest shifts, paired across seeds")
+    for arm in ("Muon", "Muon, p = 0", "Muon, p = 1"):
+        for tt in (-1.0, 1.0):
+            i = SHIFTS.index(tt)
+            base = np.mean([q["AdamW", s][i] for s in SEEDS])
+            d = [q[arm, s][i] - q["AdamW", s][i] for s in SEEDS]
+            t, p = paired_t(d)
+            print(f"  {arm:12s} t = {tt:+g}: AdamW's error {base:.3f}; difference {np.mean(d):+.4f} "
+                  f"({np.mean(d) / base:+.0%}), higher in {sum(x > 0 for x in d)}/{len(d)}, paired t = {t:+.1f}, "
+                  f"one-sided p = {p:.3f}")
 
 
 def linear_attention():
-    header("3.5 Linear attention at excess loss 0.1: PCR fit / ridge fit, and rare-ward loss / Adam's (same seed); "
-           "median [min-max] over seeds")
+    header("Section 3.5 and Figure 5: linear attention at excess loss 0.1, PCR fit / ridge fit and rare-ward loss / "
+           "Adam's (same seed); median [min-max] over seeds")
     for path in ("runs/linattn.json", "runs/linattn_rotated.json"):
         lam, runs = linattn(path)
         print(f"  {path}")
@@ -213,12 +220,26 @@ def lr_check():
     print(f"  Muon's probe score at error 0.05 exceeds AdamW's in {wins}/{len(pairs)} pairs of rates")
 
 
+def robustness():
+    header("Robustness check, not quoted in the paper: the ridge grid (eleven values of alpha) is coarser than the PCR "
+           "family, so refine alpha between grid points; seeds closer to ridge than to PCR, on the grid -> refined")
+    for lv in ONSET + LEVELS:
+        cells = []
+        for arm in (ARMS if lv in LEVELS else ("AdamW", "Muon")):
+            x = [y for y in (scores(arm, s, lv) for s in SEEDS) if y]
+            if x:
+                cells.append(f"{arm} {sum(y['pcr'] > y['ridge'] for y in x)}/{len(x)} -> "
+                             f"{sum(y['pcr'] > y['ridge_fine'] for y in x)}/{len(x)}")
+        print(f"  error {lv:<5}: " + "   ".join(cells))
+
+
 if __name__ == "__main__":
     setup()
-    targets()
+    matched_errors()
     speed()
     algorithm()
     onset()
     shifts()
     linear_attention()
     lr_check()
+    robustness()

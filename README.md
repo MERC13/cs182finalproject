@@ -1,24 +1,45 @@
 # How Optimizers Shape In-Context Learning
 
-Code and data for our CS 182 project paper, *How Optimizers Shape In-Context Learning*. We train a GPT-2 and one-layer
-linear attention on in-context linear regression with SGD, AdamW and Muon, and compare the in-context algorithm each
-one learns.
+Code and data for our CS 182 paper, *How Optimizers Shape In-Context Learning*. We train a GPT-2 (Garg et al.'s
+12-layer model) and one-layer linear attention on in-context linear regression whose inputs vary much more along some
+directions than others, with SGD, AdamW and Muon, and compare the in-context algorithm each one learns at the same
+error.
 
 ```bash
-git clone --depth 1 https://github.com/MERC13/cs182finalproject   # the full history adds about 1 GB of pilot logs
+git clone --depth 1 https://github.com/MERC13/cs182finalproject   # about 1 GB, mostly final weights
 pip install -r requirements.txt
 ```
 
-## Reproduce the paper
+## What the paper finds
 
-Every figure and number is computed from the committed logs in `runs/`; this takes about a minute.
+| Finding | Paper |
+| --- | --- |
+| Muon reaches every matched error in about three times fewer steps than AdamW. | Section 3.1, Figure 2 |
+| At the same error, Muon's predictor is less like principal component regression (PCR) and more like ridge: it scores higher on the rarer input directions (12-15), and it is closer to ridge than to PCR in all 15 seed-error pairs, against 3 of 15 for AdamW. | Sections 3.2-3.3, Figure 3, Table 1 |
+| Out of distribution this is a trade-off: on queries shifted toward rare directions Muon's error is about 3% lower; on those shifted toward common ones it is higher, by 0.004 on an error of 0.007. | Section 3.4, Figure 4 |
+| The spectral flattening in Muon's update causes it: without it ($p = 1$) Muon behaves like AdamW, and in linear attention the predictor switches from PCR-like to ridge-like as the update is flattened. | Section 3.5, Figure 5 |
+
+## Reproduce the paper (about a minute)
 
 ```bash
+python scripts/results.py        # every number in the paper, section by section
 python scripts/figures.py        # figures/*.pdf
-python scripts/results.py        # every number in the text and tables
 ```
 
-## Retrain
+Both read only the committed logs in `runs/`. Each section of the `results.py` output names the part of the paper it
+supports.
+
+## Check that training reproduces the logs (about 10 minutes)
+
+```bash
+python scripts/check_reruns.py   # reruns every optimizer for 100 steps and compares with its log
+```
+
+Training is deterministic for a given number of CPU threads (one, except the two runs whose lines in `jobs.txt` set
+`--threads`): with the pinned versions, reruns reproduce the logged values exactly on our machine (other CPUs can
+differ in the last digits).
+
+## Retrain everything
 
 ```bash
 grep -v '^#' jobs.txt | xargs -P 4 -L 1 python -m icl.train   # 35 GPT-2 runs, 1-5 CPU hours each
@@ -26,14 +47,23 @@ python -m icl.linattn runs/linattn.json                       # linear attention
 python -m icl.linattn runs/linattn_rotated.json --rotated     # the same with the inputs in a random basis
 ```
 
-Training is deterministic for a given number of CPU threads (one, except the two runs whose lines in `jobs.txt` set
-`--threads`): with the pinned versions, reruns reproduce the logged values exactly on our machine (other CPUs can
-differ in the last digits). The final weights of every GPT-2 run are next to its log:
+The final weights of every GPT-2 run are next to its log:
 
 ```python
 from icl.model import GPT2
 model = GPT2.load("runs/garg_scale/muon_s10.pt")   # model(x, y) -> predictions
 ```
+
+## Terms
+
+| Term | Meaning |
+| --- | --- |
+| error | mean squared error after 40 examples, divided by the input dimension (1 = predicting zero) |
+| matched error | the error at which optimizers are compared: 0.04, checked at 0.05 and 0.03 |
+| probe score | how well the model predicts a task that depends on one input direction only (1: perfect, 0: as good as predicting zero) |
+| gain | how fully the model's prediction uses a direction (1: fully, 0: ignored) |
+| PCR / ridge | the two reference algorithms: PCR uses the strongest directions and ignores the rest; ridge shrinks every direction, the weak ones more |
+| $p$ | the flattening power: Muon's update with its singular values raised to $p$ (1: no flattening, 0: full, as in Muon) |
 
 ## Layout
 
@@ -41,12 +71,12 @@ model = GPT2.load("runs/garg_scale/muon_s10.pt")   # model(x, y) -> predictions
 | --- | --- |
 | `icl/data.py` | the task and the evaluation prompts (in-distribution, probe, shifted queries, gain fits) |
 | `icl/model.py` | the GPT-2 |
-| `icl/optim.py` | Muon and the spectral knob |
+| `icl/optim.py` | Muon and the flattening knob |
 | `icl/estimators.py` | reference estimators: ridge, PCR, one-step gradient descent |
 | `icl/train.py` | GPT-2 training and evaluation |
 | `icl/linattn.py` | linear attention: model, exact losses, learning-rate sweep |
 | `icl/analysis.py` | reading the logs at a matched error |
-| `scripts/` | `figures.py` and `results.py` |
+| `scripts/` | `results.py`, `figures.py` and `check_reruns.py` |
 | `figures/` | the paper's figures |
 | `runs/garg_scale/` | logs (`.json`) and final weights (`.pt`) of the 12-layer GPT-2 runs |
 | `runs/garg_lr/` | the learning-rate check (Appendix B) |

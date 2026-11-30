@@ -71,14 +71,6 @@ class Chain:
         for o in self.opts:
             o.step()
 
-    def state_dict(self):
-        return [o.state_dict() for o in self.opts]
-
-    def load_state_dict(self, states):
-        for o, s in zip(self.opts, states):
-            o.load_state_dict(s)
-        self.param_groups = [g for o in self.opts for g in o.param_groups]
-
 
 def make_optimizer(model, name, lr, power=None):
     if name == "sgd":
