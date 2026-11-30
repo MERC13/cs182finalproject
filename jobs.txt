@@ -3,7 +3,7 @@
 --opt sgd --lr 0.1 --clip 1 --steps 4000 --seed 10 --out runs/garg_scale/sgd_s10.json
 --opt adamw --lr 3e-4 --steps 4000 --seed 10 --out runs/garg_scale/adamw_s10.json
 --opt muon --lr 0.007 --steps 3000 --seed 10 --out runs/garg_scale/muon_s10.json
---opt muon --lr 5e-4 --power 1 --steps 4000 --seed 10 --out runs/garg_scale/muon_pow1_lr0.0005_s10.json
+--opt muon --lr 5e-4 --power 1 --steps 4000 --seed 10 --threads 2 --out runs/garg_scale/muon_pow1_lr0.0005_s10.json
 --opt sgd --lr 0.1 --clip 1 --steps 4000 --seed 11 --out runs/garg_scale/sgd_s11.json
 --opt adamw --lr 3e-4 --steps 4000 --seed 11 --out runs/garg_scale/adamw_s11.json
 --opt muon --lr 0.007 --steps 2000 --seed 11 --out runs/garg_scale/muon_s11.json
@@ -35,4 +35,4 @@
 --opt muon --lr 0.02 --steps 1500 --seed 10 --out runs/garg_lr/muon_lr0.02_s10.json
 --opt muon --lr 1.5e-4 --power 1 --steps 1500 --seed 10 --out runs/garg_lr/muon_pow1_lr0.00015_s10.json
 --opt muon --lr 1.5e-3 --power 1 --steps 1500 --seed 10 --out runs/garg_lr/muon_pow1_lr0.0015_s10.json
---opt muon --lr 0.007 --power 1 --steps 1500 --seed 10 --out runs/garg_lr/muon_pow1_lr0.007_s10.json
+--opt muon --lr 0.007 --power 1 --steps 1500 --seed 10 --threads 3 --out runs/garg_lr/muon_pow1_lr0.007_s10.json

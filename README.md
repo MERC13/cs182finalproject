@@ -26,10 +26,9 @@ python -m icl.linattn runs/linattn.json                       # linear attention
 python -m icl.linattn runs/linattn_rotated.json --rotated     # the same with the inputs in a random basis
 ```
 
-Training is deterministic on one CPU thread: with the pinned versions, reruns reproduce the logged values exactly on
-our machine (other CPUs can differ in the last digits). The exception is two runs that originally used several threads
-(`garg_scale/muon_pow1_lr0.0005_s10`, `garg_lr/muon_pow1_lr0.007_s10`), whose reruns match to rounding at first and
-then drift. The final weights of every GPT-2 run are next to its log:
+Training is deterministic for a given number of CPU threads (one, except the two runs whose lines in `jobs.txt` set
+`--threads`): with the pinned versions, reruns reproduce the logged values exactly on our machine (other CPUs can
+differ in the last digits). The final weights of every GPT-2 run are next to its log:
 
 ```python
 from icl.model import GPT2

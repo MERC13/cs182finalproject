@@ -6,6 +6,7 @@
 --stop-at e ends the run at the first evaluation whose error after 40 examples is at most e; that last evaluation
   also logs the gains and shifted-query errors.
 --resume saves a checkpoint (.ckpt) every 100 steps and, when restarted, continues from the last one.
+--threads n trains on n CPU threads (default 1); a run reproduces exactly only with the same number.
 """
 import argparse
 import json
@@ -95,9 +96,10 @@ def main():
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--device", default="cpu")
+    ap.add_argument("--threads", type=int, default=1, help="CPU threads; results depend on the number")
     a = ap.parse_args()
 
-    torch.set_num_threads(1)
+    torch.set_num_threads(a.threads)
     torch.manual_seed(a.seed)
     lam = spectrum(D)
     dev = torch.device(a.device)
