@@ -29,7 +29,7 @@ python scripts/figures.py        # figures/*.pdf
 Both read only the committed logs in `runs/`. Each section of the `results.py` output names the part of the paper it
 supports.
 
-## Check that training reproduces the logs (about 10 minutes)
+## Check that training reproduces the logs (about 15 minutes on 4 cores)
 
 ```bash
 python scripts/check_reruns.py   # reruns every optimizer for 100 steps and compares with its log

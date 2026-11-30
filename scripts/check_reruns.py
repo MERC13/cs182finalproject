@@ -1,5 +1,5 @@
 """Rerun the seed-10 GPT-2 run of every optimizer for 100 steps with its command from jobs.txt, and check that it
-reproduces the committed log exactly (about 10 minutes on 4 cores).
+reproduces the committed log exactly (about 15 minutes on 4 cores).
 
   python scripts/check_reruns.py
 """
