@@ -59,6 +59,19 @@ def paired_t(d):
     return t, float(np.trapezoid(density, x))
 
 
+def ridge_refined(dist):
+    """Distance to the nearest ridge with alpha refined between grid points: a parabola in log alpha through the
+    grid value nearest the model and its two neighbours."""
+    keys = sorted((k for k in dist if k.startswith("ridge_")), key=lambda k: float(k[6:]))
+    la, d = np.log([float(k[6:]) for k in keys]), np.array([dist[k] for k in keys])
+    i = int(d.argmin())
+    if 0 < i < len(d) - 1:
+        c = np.polyfit(la[i - 1:i + 2], d[i - 1:i + 2], 2)
+        if c[0] > 0:
+            return min(d[i], np.polyval(c, -c[1] / (2 * c[0])))
+    return d[i]
+
+
 def scores(arm, seed, level):
     """At the matched error: probe score and gain averaged over directions 3-20, and distances to the nearest
     reference of each family."""
@@ -70,8 +83,20 @@ def scores(arm, seed, level):
     return dict(probe=f[2:].mean(), gain=r.gain_at(level)[2:].mean(), learned=int((f > 0.5).sum()), f=f,
                 r2=r.at(r.gain_r2, level, r.gain_rows),
                 pcr=nearest(dist, "pcr_"), ridge=nearest(dist, "ridge_"), gd=min(nearest(dist, "gdpre_"), dist["gd1"]),
+                ridge_fine=ridge_refined(dist),
                 nearest_m=min((k for k in dist if k.startswith("pcr_")), key=dist.get)[4:],
                 nearest_a=min((k for k in dist if k.startswith("ridge_")), key=dist.get)[6:])
+
+
+def targets():
+    header("2.4 Matched errors: error at each run's last step, and the nearest PCR_m at errors 0.05-0.03")
+    for arm in ARMS:
+        last = [run(arm, s).err[-1] for s in SEEDS]
+        reached = ", ".join(f"{lv} in {sum(run(arm, s).first_step(lv) is not None for s in SEEDS)}/{len(SEEDS)}"
+                            for lv in LEVELS)
+        print(f"  {arm:12s} last error {min(last):.3f}-{max(last):.3f}; reaches {reached}")
+    m = [int(x["nearest_m"]) for arm in ARMS for s in SEEDS for lv in LEVELS if (x := scores(arm, s, lv))]
+    print(f"  nearest PCR_m over every arm, seed and error 0.05-0.03: m = {min(m)}-{max(m)} of 20")
 
 
 def algorithm():
@@ -100,13 +125,30 @@ def algorithm():
         print(f"  error {lv}: " + "   ".join(cells))
     for arm in ARMS:
         reads = [S[arm, s, lv] for s in SEEDS for lv in LEVELS if S[arm, s, lv]]
-        print(f"  {arm:12s} closer to ridge than to PCR in {sum(x['pcr'] > x['ridge'] for x in reads)}/{len(reads)}")
+        print(f"  {arm:12s} closer to ridge than to PCR in {sum(x['pcr'] > x['ridge'] for x in reads)}/{len(reads)}"
+              f"; with alpha refined between grid points {sum(x['pcr'] > x['ridge_fine'] for x in reads)}/{len(reads)}")
     lead = np.mean([S["Muon", s, 0.04]["f"] - S["AdamW", s, 0.04]["f"] for s in SEEDS], 0)
     print(f"  Muon - AdamW probe score, summed over directions 12-15: {lead[11:15].sum():+.2f}; over the other "
           f"directions 3-20: {lead[2:11].sum() + lead[15:].sum():+.2f}")
     print(f"  linear fits behind the gains: R^2 >= {min(x['r2'] for x in S.values() if x):.4f} at every matched read")
     far = [S[arm, s, 0.04]["gd"] / min(S[arm, s, 0.04]["pcr"], S[arm, s, 0.04]["ridge"]) for arm in ARMS for s in SEEDS]
     print(f"  one-step gradient descent (nearest variant) is {min(far):.0f}-{max(far):.0f} times farther than PCR or ridge")
+
+
+def onset(levels=(0.5, 0.3, 0.2, 0.15, 0.1, 0.07) + LEVELS):
+    header("3.3 When the difference appears: AdamW and Muon at higher errors (seeds closer to ridge than to PCR, "
+           "on the grid / with alpha refined; nearest ridge alpha; Muon - AdamW probe score)")
+    for lv in levels:
+        S = {(arm, s): scores(arm, s, lv) for arm in ("AdamW", "Muon") for s in SEEDS}
+        cells = []
+        for arm in ("AdamW", "Muon"):
+            x = [S[arm, s] for s in SEEDS]
+            alphas = sorted({float(y["nearest_a"]) for y in x})
+            cells.append(f"{arm} {sum(y['pcr'] > y['ridge'] for y in x)}/{len(x)} / "
+                         f"{sum(y['pcr'] > y['ridge_fine'] for y in x)}/{len(x)}, alpha {alphas[0]:g}-{alphas[-1]:g}")
+        d = [S["Muon", s]["probe"] - S["AdamW", s]["probe"] for s in SEEDS]
+        cells.append(f"Muon - AdamW probe score {np.mean(d):+.3f} (> 0 in {sum(v > 0 for v in d)}/{len(d)})")
+        print(f"  error {lv:<5}: " + "   ".join(cells))
 
 
 def shifts(level=0.04):
@@ -173,8 +215,10 @@ def lr_check():
 
 if __name__ == "__main__":
     setup()
+    targets()
     speed()
     algorithm()
+    onset()
     shifts()
     linear_attention()
     lr_check()
