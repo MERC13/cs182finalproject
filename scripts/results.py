@@ -127,10 +127,11 @@ def algorithm():
         reads = [S[arm, s, lv] for s in SEEDS for lv in LEVELS if S[arm, s, lv]]
         print(f"  {arm:12s} closer to ridge than to PCR in {sum(x['pcr'] > x['ridge'] for x in reads)}/{len(reads)}")
     lead = np.mean([S["Muon", s, 0.04]["f"] - S["AdamW", s, 0.04]["f"] for s in SEEDS], 0)
-    print(f"  Muon - AdamW probe score, summed over directions 12-15: {lead[11:15].sum():+.2f}; over the other "
-          f"directions 3-20: {lead[2:11].sum() + lead[15:].sum():+.2f}")
+    print(f"  at error 0.04, Muon - AdamW probe score summed over directions 12-15: {lead[11:15].sum():+.2f}; over the "
+          f"other directions 3-20: {lead[2:11].sum() + lead[15:].sum():+.2f}")
     far = [x["gd"] / min(x["pcr"], x["ridge"]) for x in (S[arm, s, 0.04] for arm in ARMS for s in SEEDS)]
-    print(f"  one-step gradient descent (nearest variant) is {min(far):.0f}-{max(far):.0f} times farther than PCR or ridge")
+    print(f"  at error 0.04, the nearest one-step gradient descent is {min(far):.0f}-{max(far):.0f} times farther than the nearer "
+          "of PCR and ridge")
 
 
 def onset():
