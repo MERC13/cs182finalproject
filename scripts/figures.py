@@ -127,7 +127,6 @@ def reference_probe(estimator):
 
 def fig_h1(level=0.04):
     profile = {(arm, s): run(arm, s).at(run(arm, s).probe, level) for arm in ORDER for s in SEEDS}
-    gain = {(arm, s): run(arm, s).gain_at(level)[2:].mean() for arm in ORDER for s in SEEDS}
     j = np.arange(1, D + 1)
     fig, axs = plt.subplots(1, 2, figsize=(W, 2.2), gridspec_kw=dict(width_ratios=[1.45, 1]))
     ax = axs[0]
@@ -152,25 +151,21 @@ def fig_h1(level=0.04):
     ax.set_ylim(-1.05, 1.1)
     ax.set_xlabel("input direction $j$ (most common $\\rightarrow$ rarest)")
     ax.set_ylabel("probe score $f_j$")
-    ax.set_title("(a) Single-direction scores")
+    ax.set_title("(a) Probe scores")
     grid(ax)
     ax = axs[1]
     others = (("AdamW", "vs AdamW"), ("Muon, p = 1", "vs $p{=}1$"), ("SGD", "vs SGD"))
     for k, (other, _) in enumerate(others):
-        for dx, color, name, score in ((-0.16, COL["Muon"], "probe score $\\bar f$", lambda a, s: profile[a, s][2:].mean()),
-                                       (0.16, "#9ec5f4", "gain $\\bar g$", lambda a, s: gain[a, s])):
-            lead = np.array([score("Muon", s) - score(other, s) for s in SEEDS])
-            ax.bar(k + dx, lead.mean(), width=0.28, color=color, zorder=2, label=name if k == 0 else None)
-            ax.errorbar(k + dx, lead.mean(), yerr=lead.std(ddof=1), fmt="none", ecolor=INK, elinewidth=0.9, capsize=2,
-                        zorder=3)
-            ax.scatter(k + dx + np.linspace(-0.07, 0.07, len(SEEDS)), lead, s=7, color=INK, zorder=4, lw=0)
+        lead = np.array([profile["Muon", s][2:].mean() - profile[other, s][2:].mean() for s in SEEDS])
+        ax.bar(k, lead.mean(), width=0.45, color=COL["Muon"], zorder=2)
+        ax.errorbar(k, lead.mean(), yerr=lead.std(ddof=1), fmt="none", ecolor=INK, elinewidth=0.9, capsize=2, zorder=3)
+        ax.scatter(k + np.linspace(-0.1, 0.1, len(SEEDS)), lead, s=8, color=INK, zorder=4, lw=0)
     ax.axhline(0, color=INK2, lw=0.6)
     ax.set_xticks(range(3), [o[1] for o in others])
     ax.set_xlim(-0.55, 2.55)
     ax.set_ylim(-0.045, 0.13)
-    ax.set_ylabel("Muon's lead (directions 3–20)")
+    ax.set_ylabel("Muon's lead in probe score")
     ax.set_title("(b) Muon's lead, per seed")
-    ax.legend(frameon=False, loc="upper right", fontsize=7.5)
     grid(ax)
     legend_row(fig, ORDER)
     fig.tight_layout(w_pad=1.6)

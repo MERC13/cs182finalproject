@@ -57,15 +57,14 @@ def ridge_refined(dist):
 
 @functools.lru_cache(maxsize=None)
 def scores(arm, seed, level):
-    """At the matched error: probe score and gain averaged over directions 3-20, and distances to the nearest
-    reference of each family."""
+    """At the matched error: probe score averaged over directions 3-20, and distances to the nearest reference of
+    each family."""
     r = run(arm, seed)
     f = r.at(r.probe, level)
     if f is None:
         return None
     dist = {k: r.at(v, level) for k, v in r.dist.items()}
-    return dict(probe=f[2:].mean(), gain=r.gain_at(level)[2:].mean(), f=f, r2=r.at(r.gain_r2, level, r.gain_rows),
-                pcr=nearest(dist, "pcr_"), ridge=nearest(dist, "ridge_"), gd=min(nearest(dist, "gdpre_"), dist["gd1"]),
+    return dict(probe=f[2:].mean(), f=f, pcr=nearest(dist, "pcr_"), ridge=nearest(dist, "ridge_"), gd=min(nearest(dist, "gdpre_"), dist["gd1"]),
                 ridge_fine=ridge_refined(dist),
                 nearest_m=min((k for k in dist if k.startswith("pcr_")), key=dist.get)[4:],
                 nearest_a=min((k for k in dist if k.startswith("ridge_")), key=dist.get)[6:])
@@ -107,9 +106,9 @@ def speed():
 
 def algorithm():
     S = {(arm, s, lv): scores(arm, s, lv) for arm in ARMS for s in SEEDS for lv in LEVELS}
-    keys = (("probe", "probe score"), ("gain", "gain"), ("pcr", "distance to PCR"), ("ridge", "distance to ridge"))
-    header("Table 1 and Sections 3.2-3.3, at error 0.04: mean +- s.d. over seeds (probe score and gain: directions "
-           "3-20), the nearest PCR_m and ridge alpha (Figure 3a), and paired differences")
+    keys = (("probe", "probe score"), ("pcr", "distance to PCR"), ("ridge", "distance to ridge"))
+    header("Table 1 and Sections 3.2-3.3, at error 0.04: mean +- s.d. over seeds (probe score: directions 3-20), the "
+           "nearest PCR_m and ridge alpha (Figure 3a), and paired differences")
     for arm in ARMS:
         v = lambda k: np.array([S[arm, s, 0.04][k] for s in SEEDS])
         print(f"  {arm:12s} " + "  ".join(f"{name} {v(k).mean():.3f} +- {v(k).std(ddof=1):.3f}" for k, name in keys)
@@ -124,19 +123,12 @@ def algorithm():
         pairs = [(S[a, s, lv], S[b, s, lv]) for s in SEEDS for lv in LEVELS if S[a, s, lv] and S[b, s, lv]]
         print(f"  {a} vs {b}: probe score higher in {sum(x['probe'] > y['probe'] for x, y in pairs)}/{len(pairs)}, "
               f"farther from PCR in {sum(x['pcr'] > y['pcr'] for x, y in pairs)}/{len(pairs)}")
-    for lv in LEVELS:
-        cells = []
-        for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1")):
-            d = [S[a, s, lv]["gain"] - S[b, s, lv]["gain"] for s in SEEDS if S[a, s, lv] and S[b, s, lv]]
-            cells.append(f"{a} - {b} gain {np.mean(d):+.3f} (> 0 in {sum(x > 0 for x in d)}/{len(d)})")
-        print(f"  error {lv}: " + "   ".join(cells))
     for arm in ARMS:
         reads = [S[arm, s, lv] for s in SEEDS for lv in LEVELS if S[arm, s, lv]]
         print(f"  {arm:12s} closer to ridge than to PCR in {sum(x['pcr'] > x['ridge'] for x in reads)}/{len(reads)}")
     lead = np.mean([S["Muon", s, 0.04]["f"] - S["AdamW", s, 0.04]["f"] for s in SEEDS], 0)
     print(f"  Muon - AdamW probe score, summed over directions 12-15: {lead[11:15].sum():+.2f}; over the other "
           f"directions 3-20: {lead[2:11].sum() + lead[15:].sum():+.2f}")
-    print(f"  linear fits behind the gains: R^2 >= {min(x['r2'] for x in S.values() if x):.4f} at every matched read")
     far = [x["gd"] / min(x["pcr"], x["ridge"]) for x in (S[arm, s, 0.04] for arm in ARMS for s in SEEDS)]
     print(f"  one-step gradient descent (nearest variant) is {min(far):.0f}-{max(far):.0f} times farther than PCR or ridge")
 

@@ -61,7 +61,7 @@ model = GPT2.load("runs/garg_scale/muon_s10.pt")   # model(x, y) -> predictions
 | error | mean squared error after 40 examples, divided by the input dimension (1 = predicting zero) |
 | matched error | the error at which optimizers are compared: 0.04, checked at 0.05 and 0.03 |
 | probe score | how well the model predicts a task that depends on one input direction only (1: perfect, 0: as good as predicting zero) |
-| gain | how fully the model's prediction uses a direction (1: fully, 0: ignored) |
+| gain | in linear attention: the weight the model puts on a direction, as a fraction of the optimal one (1: optimal, 0: ignored) |
 | PCR / ridge | the two reference algorithms: PCR uses the strongest directions and ignores the rest; ridge shrinks every direction, the weak ones more |
 | $p$ | the flattening power: Muon's update with its singular values raised to $p$ (1: no flattening, 0: full, as in Muon) |
 
@@ -69,7 +69,7 @@ model = GPT2.load("runs/garg_scale/muon_s10.pt")   # model(x, y) -> predictions
 
 | Path | Contents |
 | --- | --- |
-| `icl/data.py` | the task and the evaluation prompts (in-distribution, probe, shifted queries, gain fits) |
+| `icl/data.py` | the task and the evaluation prompts (in-distribution, probe, shifted queries) |
 | `icl/model.py` | the GPT-2 |
 | `icl/optim.py` | Muon and the flattening knob |
 | `icl/estimators.py` | reference estimators: ridge, PCR, one-step gradient descent |
