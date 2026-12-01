@@ -6,6 +6,7 @@ The sections follow the paper, and each header names the section, figure or tabl
 a robustness check that the paper does not quote.
 """
 import functools
+import json
 import math
 import os
 import sys
@@ -33,13 +34,13 @@ def per_seed(values):
 
 
 def paired_t(d):
-    """Paired t-test across seeds: the t statistic and its one-sided p-value (Student t, n - 1 degrees of freedom)."""
+    """Paired t-test across seeds: the t statistic and its two-sided p-value (Student t, n - 1 degrees of freedom)."""
     d = np.asarray(d, dtype=float)
     k = len(d) - 1
     t = d.mean() / (d.std(ddof=1) / math.sqrt(len(d)))
     x = np.linspace(abs(t), abs(t) + 1000, 1_000_001)
     density = math.gamma((k + 1) / 2) / (math.sqrt(k * math.pi) * math.gamma(k / 2)) * (1 + x * x / k) ** (-(k + 1) / 2)
-    return t, float(np.trapezoid(density, x))
+    return t, 2 * float(np.trapezoid(density, x))
 
 
 def ridge_refined(dist):
@@ -166,7 +167,7 @@ def shifts(level=0.04):
             t, p = paired_t(d)
             print(f"  {arm:12s} t = {tt:+g}: AdamW's error {base:.3f}; difference {np.mean(d):+.4f} "
                   f"({np.mean(d) / base:+.0%}), higher in {sum(x > 0 for x in d)}/{len(d)}, paired t = {t:+.1f}, "
-                  f"one-sided p = {p:.3f}")
+                  f"two-sided p = {p:.3f}")
 
 
 def linear_attention():
@@ -187,6 +188,22 @@ def linear_attention():
     lam, runs = linattn("runs/linattn.json")
     by = {(r["arm"], r["seed"]): r for r in runs}
     seeds = sorted({s for _, s in by})
+    with open("runs/linattn.json") as f:
+        data = json.load(f)
+    raw = {(r["arm"], r["seed"]): r for r in data["runs"]}
+    d, n_ex = len(lam), data["n"]
+    rho_star = lam * n_ex / ((n_ex + 1) * lam + lam.sum())
+    lam_rare = (1 / lam) * d / (1 / lam).sum()  # queries shifted fully toward rare directions (t = 1)
+    dev = []
+    for (a, s), r in by.items():  # err = (1/d) sum_j lam_q,j e_j with e_j = 1 - 2 rho_j + rho_j^2 / rho*_j (diagonal Gamma)
+        i = int(np.argmax(r["excess"] <= 0.1))
+        rho = np.array(raw[a, s]["gain"][i])
+        e = 1 - 2 * rho + rho ** 2 / rho_star
+        dev.append((abs(np.sum(lam * e) / d / raw[a, s]["loss"][i] - 1), abs(np.sum(lam_rare * e) / d / raw[a, s]["qloss"][i] - 1)))
+    dev = np.array(dev)
+    print(f"  runs/linattn.json at excess loss 0.1 (Section 3.5): per-direction errors computed from the gains alone give "
+          f"the exact loss to within {dev[:, 0].max():.1%} in distribution and {dev[:, 1].max():.1%} on rare-ward queries "
+          f"(largest deviation over {len(dev)} runs)")
     print("  runs/linattn.json at single excess losses (Section 3.5, Limitations): first step at excess loss 0.1, and "
           "PCR fit / ridge fit at 0.1 and at 0.03; min-max over seeds")
     for a in ("sgd", "adam", "muon", "muon_p0"):

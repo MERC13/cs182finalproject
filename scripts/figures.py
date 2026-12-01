@@ -274,7 +274,7 @@ def fig_linattn():
     ax.minorticks_off()
     ax.set_xticks(x, [])
     ax.set_ylabel("PCR / ridge fit")
-    ax.set_title("(b) Which algorithm")
+    ax.set_title("(b) PCR- or ridge-like")
     ax = fig.add_subplot(gs[1, 1])
     rare = lambda arm: [at_excess(by[arm, s], by[arm, s]["qloss"], 0.1) / at_excess(by["adam", s], by["adam", s]["qloss"], 0.1)
                         for s in seeds]
