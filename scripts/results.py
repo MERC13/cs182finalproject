@@ -184,6 +184,21 @@ def linear_attention():
             print(f"    {a:10s} lr {by[a, seeds[0]]['lr']:<6g} PCR fit / ridge fit {np.median(ratio):.2f} "
                   f"[{min(ratio):.2f}-{max(ratio):.2f}]   rare-ward loss / Adam's {np.median(rare):.2f} "
                   f"[{min(rare):.2f}-{max(rare):.2f}]")
+    lam, runs = linattn("runs/linattn.json")
+    by = {(r["arm"], r["seed"]): r for r in runs}
+    seeds = sorted({s for _, s in by})
+    print("  runs/linattn.json at single excess losses (Section 3.5, Limitations): first step at excess loss 0.1, and "
+          "PCR fit / ridge fit at 0.1 and at 0.03; min-max over seeds")
+    for a in ("sgd", "adam", "muon", "muon_p0"):
+        steps = [int(np.argmax(by[a, s]["excess"] <= 0.1)) for s in seeds]  # logged every step
+        cells = []
+        for lv in (0.1, 0.03):
+            if all((by[a, s]["excess"] <= lv).any() for s in seeds):
+                v = [pcr_ridge_ratio(by[a, s], lam, levels=[lv]) for s in seeds]
+                cells.append(f"at {lv}: {min(v):.2f}-{max(v):.2f}")
+            else:
+                cells.append(f"at {lv}: not reached")
+        print(f"    {a:10s} steps to 0.1: {min(steps)}-{max(steps)}   PCR fit / ridge fit " + "   ".join(cells))
 
 
 def lr_check():
@@ -210,7 +225,9 @@ def lr_check():
               + f"   used {used:g} is {loss[used] / loss[best] - 1:.1%} above the best ({best:g})")
     pairs = [(m, a) for (arm_m, m) in probe if arm_m == "Muon" for (arm_a, a) in probe if arm_a == "AdamW"]
     wins = sum(probe["Muon", m] > probe["AdamW", a] for m, a in pairs)
-    print(f"  Muon's probe score at error 0.05 exceeds AdamW's in {wins}/{len(pairs)} pairs of rates")
+    slow = [f"{arm} {lr:g}" for arm in ("AdamW", "Muon") for lr in grids[arm][1] if (arm, lr) not in probe]
+    print(f"  Muon's probe score at error 0.05 exceeds AdamW's in {wins}/{len(pairs)} pairs of rates (rates that reach "
+          f"error 0.05 within 1,500 steps; not reached: {', '.join(slow) or 'none'})")
 
 
 def robustness():
