@@ -170,8 +170,8 @@ def shifts(level=0.04):
 
 
 def linear_attention():
-    header("Section 3.5 and Figure 5: linear attention at excess loss 0.1, PCR fit / ridge fit and rare-ward loss / "
-           "Adam's (same seed); median [min-max] over seeds")
+    header("Section 3.5 and Figure 5: linear attention, PCR fit / ridge fit (averaged over excess losses 0.5 to 0.1) and "
+           "rare-ward loss / Adam's (same seed) at excess loss 0.1; median [min-max] over seeds")
     for path in ("runs/linattn.json", "runs/linattn_rotated.json"):
         lam, runs = linattn(path)
         print(f"  {path}")
