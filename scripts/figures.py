@@ -72,43 +72,31 @@ def steps_axis(ax):
 
 
 def fig_loss():
+    """Figure 2: held-out error during training, and the steps each optimizer needs to reach error 0.04."""
     fig, axs = plt.subplots(1, 2, figsize=(W, 2.05), gridspec_kw=dict(width_ratios=[1.1, 1]))
     ax = axs[0]
     ax.axhspan(min(LEVELS), max(LEVELS), color=BAND, lw=0, zorder=0)
     for arm in ORDER:
         steps, err = curves(arm)
         band(ax, steps, err.mean(0), err.std(0, ddof=1), arm)
-    ax.set_yscale("log")
-    ax.set_ylim(0.008, 1.1)
-    ax.set_yticks([0.01, 0.03, 0.1, 0.3, 1.0], ["0.01", "0.03", "0.1", "0.3", "1"])
-    ax.minorticks_off()
-    ax.set_ylabel("error")
-    ax.set_xlabel("training step")
-    ax.set_title("(a) Error after 40 examples")
-    steps_axis(ax)
-    grid(ax)
-
-    ax.axhline(0.04, color=INK2, lw=0.7, ls=(0, (1, 1.5)), zorder=1)
-
+    ax.set_yscale("log"); ax.set_ylim(0.008, 1.1)
+    ax.set_yticks([0.01, 0.03, 0.1, 0.3, 1.0], ["0.01", "0.03", "0.1", "0.3", "1"]); ax.minorticks_off()
+    ax.axhline(0.04, color=INK, lw=0.7, ls=(0, (1, 1.5)), zorder=1)
+    ax.text(80, 0.043, "0.04", fontsize=7, ha="left", va="bottom", color=INK)
+    ax.set_ylabel("held-out (validation) error"); ax.set_xlabel("training step")
+    ax.set_title("(a) Error after 40 examples"); steps_axis(ax); grid(ax)
     ax = axs[1]
-    order = ["Muon", "Muon, p = 1", "AdamW", "SGD"]  # fastest on top
+    order = ["Muon", "Muon, p = 0", "Muon, p = 1", "AdamW", "SGD"]  # fastest on top
     first = {a: np.array([run(a, s).first_step(0.04) for s in SEEDS], float) for a in order}
     for i, a in enumerate(order):
         F = first[a]
         ax.barh(i, F.mean(), height=0.58, color=COL[a], zorder=2)
         ax.plot([F.min(), F.max()], [i, i], color=INK, lw=1.0, solid_capstyle="butt", zorder=3)
-        label = f"{F.mean():,.0f}"
-        if a == "AdamW":
-            label += f" ({F.mean() / first['Muon'].mean():.1f}$\\times$ Muon)"
+        label = f"{F.mean():,.0f}" + (f" ({F.mean() / first['Muon'].mean():.1f}$\\times$ Muon)" if a == "AdamW" else "")
         ax.text(F.max() + 70, i, label, va="center", fontsize=7.5)
-    ax.set_yticks(range(len(order)), [NAME[a] for a in order])
-    ax.invert_yaxis()
-    ax.tick_params(axis="y", length=0)
-    ax.set_xlim(0, 4700)
-    ax.set_xticks([0, 1000, 2000, 3000, 4000], ["0", "1k", "2k", "3k", "4k"])
-    ax.set_xlabel("training steps")
-    ax.set_title("(b) Steps to reach error 0.04")
-    grid(ax, "x")
+    ax.set_yticks(range(len(order)), [NAME[a] for a in order]); ax.invert_yaxis(); ax.tick_params(axis="y", length=0)
+    ax.set_xlim(0, 4700); ax.set_xticks([0, 1000, 2000, 3000, 4000], ["0", "1k", "2k", "3k", "4k"])
+    ax.set_xlabel("training step"); ax.set_title("(b) Steps to reach error 0.04"); grid(ax, "x")
     legend_row(fig, ORDER)
     fig.tight_layout(w_pad=2.0)
     fig.savefig(f"{OUT}/fig_loss.pdf", metadata=NO_DATE)
@@ -128,83 +116,71 @@ PEAK_LEVELS = (0.15, 0.1, 0.07, 0.05, 0.04, 0.03)  # matched errors at which Fig
 
 
 def fig_h1(level=0.04):
+    """Figure 3: probe scores at error 0.04, and Muon's per-direction lead at six matched errors (+-1 s.d. at each
+    peak)."""
     j = np.arange(1, D + 1)
-    fig, axs = plt.subplots(1, 2, figsize=(W, 2.2))
+    fig, axs = plt.subplots(1, 2, figsize=(W, 2.25))
     ax = axs[0]
     ax.axvspan(11.5, 15.5, color=BAND, lw=0, zorder=0)
-    ax.text(13.5, -0.97, "12–15", fontsize=7, color=INK2, ha="center", va="bottom")
-    f_pcr = reference_probe(pcr(torch.tensor(spectrum(D)), 11))
-    f_ridge = reference_probe(ridge(1.0))
-    ax.plot(j, f_pcr, color=INK, lw=0.9, ls=(0, (4, 2)), drawstyle="steps-mid", zorder=3)
+    ax.text(13.5, 0.93, "12–15", fontsize=7, color=INK2, ha="center", va="bottom")
+    f_pcr = reference_probe(pcr(torch.tensor(spectrum(D)), 11)); f_ridge = reference_probe(ridge(1.0))
+    ax.plot(j, f_pcr, color=INK, lw=0.7, drawstyle="steps-mid", zorder=3)
     ax.plot(j, f_ridge, color=INK, lw=0.9, ls=(0, (1, 1.5)), zorder=3)
     ax.annotate("PCR", (18, f_pcr[17]), xytext=(0, 4), textcoords="offset points", fontsize=7.5, ha="center")
     ax.annotate("ridge", (18, f_ridge[17]), xytext=(0, 4), textcoords="offset points", fontsize=7.5, ha="center")
-    for arm in ("SGD", "Muon, p = 1", "AdamW", "Muon"):  # AdamW and Muon, the comparison, drawn on top
-        F = np.array([run(arm, s).at(run(arm, s).probe, level) for s in SEEDS])
-        m, sd = F.mean(0), F.std(0, ddof=1)
+    for arm in ("SGD", "Muon, p = 1", "AdamW", "Muon"):
+        F = np.array([run(arm, s).at(run(arm, s).probe, level) for s in SEEDS]); m, sd = F.mean(0), F.std(0, ddof=1)
         main = arm in ("AdamW", "Muon")
-        ax.plot(j, m, LS[arm], color=COL[arm], lw=1.9 if main else 1.0, zorder=5 if main else 4)
+        ax.plot(j, m, LS[arm], color=COL[arm], lw=1.9 if main else 1.0, zorder=5 if main else 4, label=NAME[arm])
         if main:
             ax.fill_between(j, m - sd, m + sd, color=COL[arm], alpha=0.2, lw=0, zorder=2)
-    ax.axhline(0, color=INK2, lw=0.6, zorder=1)
-    ax.set_xticks([1, 5, 10, 15, 20])
-    ax.set_xlim(0.5, 20.5)
-    ax.set_ylim(-1.05, 1.1)
-    ax.set_xlabel("input direction $j$ (most common $\\rightarrow$ rarest)")
-    ax.set_ylabel("probe score $f_j$")
-    ax.set_title(f"(a) Probe scores at error {level:g}")
-    grid(ax)
-
+    h, l = ax.get_legend_handles_labels(); order = [0, 2, 1, 3]  # SGD, AdamW, p = 1, Muon
+    ax.legend([h[i] for i in order], [l[i] for i in order], frameon=False, loc="lower left", fontsize=7, handlelength=1.8)
+    ax.axhline(0, color="#b9b8b3", lw=0.6, zorder=1)
+    ax.set_xticks([1, 5, 10, 15, 20]); ax.set_xlim(0.5, 20.5); ax.set_ylim(-1.05, 1.1)
+    ax.set_xlabel("input direction $j$ (most common $\\rightarrow$ rarest)"); ax.set_ylabel("probe score $f_j$")
+    ax.set_title(f"(a) Probe scores at error {level:g}"); grid(ax)
     ax = axs[1]
-    shades = plt.cm.Blues(np.linspace(0.38, 1.0, len(PEAK_LEVELS)))  # darker = lower error, later in training
+    shades = plt.cm.Blues(np.linspace(0.5, 1.0, len(PEAK_LEVELS)))
     for lv, c in zip(PEAK_LEVELS, shades):
-        lead = np.mean([run("Muon", s).at(run("Muon", s).probe, lv) - run("AdamW", s).at(run("AdamW", s).probe, lv)
-                        for s in SEEDS], 0)
-        k = int(lead.argmax())
+        diff = np.array([run("Muon", s).at(run("Muon", s).probe, lv) - run("AdamW", s).at(run("AdamW", s).probe, lv) for s in SEEDS])
+        lead = diff.mean(0); k = int(lead.argmax()); sd = diff[:, k].std(ddof=1)
         ax.plot(j, lead, color=c, lw=1.9 if lv == level else 1.2, zorder=3)
-        ax.text(j[k], lead[k] + 0.05, f"{lv:g}", ha="center", va="bottom", fontsize=7, color=c,
+        ax.errorbar(j[k], lead[k], yerr=sd, fmt="none", ecolor=c, elinewidth=0.9, capsize=1.5, zorder=4)
+        dx = -0.45 if lv == 0.07 else 0.0
+        ax.text(j[k] + dx, lead[k] + sd + 0.03, f"{lv:g}", ha="center", va="bottom", fontsize=7, color=c,
                 fontweight="bold" if lv == level else "normal")
     ax.axhline(0, color=INK2, lw=0.6, zorder=1)
-    ax.set_xticks([1, 5, 10, 15, 20])
-    ax.set_xlim(0.5, 20.5)
-    ax.set_ylim(-0.3, 1.1)
-    ax.set_yticks([0, 0.5, 1])
-    ax.set_xlabel("input direction $j$ (most common $\\rightarrow$ rarest)")
-    ax.set_ylabel("Muon $-$ AdamW in $f_j$")
-    ax.set_title("(b) Muon's lead, at six matched errors")
-    grid(ax)
-    legend_row(fig, ORDER)
+    ax.set_xticks([1, 5, 10, 15, 20]); ax.set_xlim(0.5, 20.5); ax.set_ylim(-0.3, 1.18); ax.set_yticks([0, 0.5, 1])
+    ax.set_xlabel("input direction $j$ (most common $\\rightarrow$ rarest)"); ax.set_ylabel("Muon $-$ AdamW in $f_j$")
+    ax.set_title("(b) Muon's lead, at six matched errors"); grid(ax)
     fig.tight_layout(w_pad=1.6)
     fig.savefig(f"{OUT}/fig_h1.pdf", metadata=NO_DATE)
 
 
 def fig_h2(level=0.04):
-    """Error at the two strongest query shifts, relative to AdamW in the same seed (paired, as the t-tests are)."""
+    """Figure 4: error at the two strongest query shifts relative to AdamW in the same seed (paired, as the t-tests
+    are), in % of AdamW's mean error and, in parentheses, the mean difference."""
     arms = ("Muon, p = 1", "Muon", "Muon, p = 0")
-    fig, axs = plt.subplots(1, 2, figsize=(W, 2.05))
-    for ax, t, title, lim, ticks in ((axs[0], -1.0, "(a) Toward common directions ($t = -1$)", (-30, 120), [-25, 0, 25, 50, 75, 100]),
-                                     (axs[1], 1.0, "(b) Toward rare directions ($t = +1$)", (-8, 4.8), [-6, -4, -2, 0, 2, 4])):
+    ticks = {"Muon, p = 1": "Muon\n$p{=}1$", "Muon": "Muon\n$\\,$", "Muon, p = 0": "Muon\n$p{=}0$"}
+    fig, axs = plt.subplots(1, 2, figsize=(W, 2.15))
+    for ax, t, title, lim, yt, dig in ((axs[0], -1.0, "(a) Toward common directions ($t = -1$)", (-42, 140), [-25, 0, 25, 50, 75, 100], 4),
+                                       (axs[1], 1.0, "(b) Toward rare directions ($t = +1$)", (-8, 6), [-6, -4, -2, 0, 2, 4], 3)):
         i = SHIFTS.index(t)
         E = {a: np.array([run(a, s).shift_at(level)[i] for s in SEEDS]) for a in arms + ("AdamW",)}
         base = E["AdamW"].mean()
         for k, a in enumerate(arms):
-            d = 100 * (E[a] - E["AdamW"]) / base  # each seed's difference from AdamW, in % of AdamW's mean error
+            raw = E[a] - E["AdamW"]; d = 100 * raw / base
             ax.bar(k, d.mean(), width=0.6, color=COL[a], zorder=2)
             ax.errorbar(k, d.mean(), yerr=d.std(ddof=1), fmt="none", ecolor=INK, elinewidth=0.9, capsize=2, zorder=3)
             ax.scatter(k + np.linspace(-0.13, 0.13, len(SEEDS)), d, s=6, color=INK, lw=0, alpha=0.7, zorder=4)
-            ax.text(k, lim[1] - 0.04 * (lim[1] - lim[0]), f"{d.mean():+.0f}%".replace("-", "\u2212"), ha="center",
-                    va="top", fontsize=7.5)
+            label = f"{d.mean():+.0f}%\n({raw.mean():+.{dig}f})".replace("-", "−")
+            ax.text(k, lim[1] - 0.03 * (lim[1] - lim[0]), label, ha="center", va="top", fontsize=7, linespacing=1.15)
         ax.axhline(0, color=INK, lw=0.8, zorder=1)
-        ax.text(2.42, 0.02 * (lim[1] - lim[0]), f"AdamW\n= {base:.3f}" if base < 0.1 else f"AdamW\n= {base:.2f}", fontsize=7,
-                va="bottom", ha="left", color=INK2, linespacing=1.0)
-        ax.set_xticks(range(len(arms)), [SHORT[a] for a in arms])
-        ax.tick_params(axis="x", length=0)
-        ax.set_xlim(-0.5, 3.0)
-        ax.set_ylim(*lim)
-        ax.set_yticks(ticks)
-        ax.set_ylabel("error vs AdamW's (%)")
-        ax.set_title(title)
-        grid(ax)
+        ax.text(2.42, 0.02 * (lim[1] - lim[0]), f"AdamW\n= {base:.{dig}f}", fontsize=7, va="bottom", ha="left", color=INK2, linespacing=1.0)
+        ax.set_xticks(range(len(arms)), [ticks[a] for a in arms]); ax.tick_params(axis="x", length=0)
+        ax.set_xlim(-0.5, 3.0); ax.set_ylim(*lim); ax.set_yticks(yt)
+        ax.set_ylabel("$\\Delta$ error vs AdamW (%)"); ax.set_title(title); grid(ax)
     fig.tight_layout(w_pad=2.0)
     fig.savefig(f"{OUT}/fig_h2.pdf", metadata=NO_DATE)
 
@@ -226,7 +202,7 @@ def fig_linattn():
         ax.fill_between(j, P.min(0), P.max(0), color=COL[arm], alpha=0.15, lw=0)
     ax.set_xlabel("input direction $j$ (most common $\\rightarrow$ rarest)")
     ax.set_ylabel("fraction of optimal gain")
-    ax.set_title("(a) What is learned")
+    ax.set_title("(a) Gain by direction")
     ax.set_ylim(-0.05, 1.25)
     ax.set_xticks(j)
     ax.legend(frameon=False, loc="upper right", handlelength=1.8)
@@ -240,7 +216,7 @@ def fig_linattn():
                     ms=3.5, lw=1.3, zorder=3)
         ys = np.array([m for _, m in baselines], float)
         pos = np.log10(ys) if log else ys.copy()
-        gap = 0.11 if log else 0.012
+        gap = 0.16 if log else 0.012
         idx = np.argsort(pos)
         for a, b in zip(idx[:-1], idx[1:]):
             pos[b] = max(pos[b], pos[a] + gap)
@@ -262,7 +238,7 @@ def fig_linattn():
     ax.set_yticks([0.5, 1, 2, 5], ["0.5", "1", "2", "5"])
     ax.minorticks_off()
     ax.set_xticks(x, [])
-    ax.set_ylabel("PCR / ridge fit")
+    ax.set_ylabel("PCR / ridge residual")
     ax.set_title("(b) PCR- or ridge-like")
     ax = fig.add_subplot(gs[1, 1])
     rare = lambda arm: [at_excess(by[arm, s], by[arm, s]["qloss"], 0.1) / at_excess(by["adam", s], by["adam", s]["qloss"], 0.1)
@@ -300,7 +276,7 @@ def fig_train_loss():
         loss = np.array([r.train_loss[keep(r)] for r in runs])
         band(ax, runs[0].steps[keep(runs[0])], loss.mean(0), loss.std(0, ddof=1), arm)
     floor = bayes_floor()
-    ax.axhline(floor, color=INK2, lw=0.9, ls=(0, (4, 2)))
+    ax.axhline(floor, color=INK, lw=0.8, ls=(0, (1, 1.5)))
     ax.text(3980, floor * 0.95, f"best possible: {floor:.3f}", ha="right", va="top", fontsize=7, color=INK2)
     ax.set_yscale("log")
     ax.set_ylim(0.075, 1.0)
