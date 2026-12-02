@@ -223,6 +223,13 @@ def linear_attention():
         print(f"    {a:10s} steps to 0.1: {min(steps)}-{max(steps)}   PCR fit / ridge fit " + "   ".join(cells))
 
 
+def training_curve():
+    header("Appendix B and Figure 6: training loss against the held-out error averaged over all 41 predictions, at each "
+           "run's last step")
+    dev = [abs(run(arm, s).train_loss[-1] / run(arm, s).err_k[-1].mean() - 1) for arm in ARMS for s in SEEDS]
+    print(f"  largest relative difference over {len(dev)} runs: {max(dev):.1%}")
+
+
 def lr_check():
     header("Appendix B: learning-rate check (seed 10, training loss over steps 1,400-1,500)")
     grids = {  # the rate used in the main runs, and the logs of every rate tried
@@ -273,5 +280,6 @@ if __name__ == "__main__":
     onset()
     shifts()
     linear_attention()
+    training_curve()
     lr_check()
     robustness()

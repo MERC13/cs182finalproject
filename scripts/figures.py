@@ -1,4 +1,4 @@
-"""The paper's figures, and the poster's training-loss plot, from the logs in runs/. Writes figures/*.pdf.
+"""The paper's figures, from the logs in runs/. Writes figures/*.pdf.
 
   python scripts/figures.py
 """
@@ -302,7 +302,7 @@ def bayes_floor(samples=4000):
 
 
 def fig_train_loss():
-    """For the poster: the training loss, i.e. the squared error of every prediction in the prompt divided by d."""
+    """Figure 6: the training loss, i.e. the squared error of every prediction in the prompt divided by d."""
     fig, ax = plt.subplots(figsize=(W / 2, 2.1))
     for arm in ORDER:
         runs = [run(arm, s) for s in SEEDS]
