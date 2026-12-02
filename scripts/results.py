@@ -371,12 +371,34 @@ def same_path(level=0.04):
     print(f"  Muon vs AdamW at the same error, same seed: RMS gap {min(g):.3f}-{max(g):.3f}")
 
 
+def reference_gap():
+    header("Section 3.3: how far apart the PCR and ridge references are, on the same held-out prompts and with the same "
+           "distance as the models' (mean squared difference of predictions / d, examples 8-40)")
+    import torch
+    from icl.data import eval_prompts
+    from icl.estimators import references as reference_predictions
+    from icl.train import D, EVAL_SEED, N
+    lam = spectrum(D)
+    ev = eval_prompts(lam, N, EVAL_SEED, SHIFTS)
+    refs = reference_predictions(ev["test"]["x"], ev["test"]["y"], lam)
+
+    def gap(a, b):
+        return float((((refs[a] - refs[b]) ** 2).mean(0) / D)[8:].mean())
+    for a, b in (("pcr_11", "ridge_1"), ("pcr_12", "ridge_1"), ("pcr_10", "pcr_11"), ("ridge_1", "ridge_3")):
+        print(f"  {a} vs {b}: {gap(a, b):.4f}")
+    for lv in LEVELS:
+        reads = [x for arm in ARMS for s in SEEDS if (x := scores(arm, s, lv))]
+        near = min(min(x["pcr"], x["ridge"]) for x in reads)
+        print(f"  error {lv}: smallest distance from any model (every arm and seed) to its nearer reference: {near:.4f}")
+
+
 if __name__ == "__main__":
     setup()
     matched_errors()
     speed()
     algorithm()
     references()
+    reference_gap()
     onset()
     same_path()
     shifts()
