@@ -15,7 +15,7 @@ import torch  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
-from icl.analysis import SEEDS, SHIFTS, at_excess, linattn, nearest, pcr_ridge_ratio, run  # noqa: E402
+from icl.analysis import SEEDS, SHIFTS, at_excess, linattn, pcr_ridge_ratio, run  # noqa: E402
 from icl.data import eval_prompts, spectrum  # noqa: E402
 from icl.estimators import at_every_k, pcr, ridge  # noqa: E402
 from icl.train import D, EVAL_SEED, N  # noqa: E402
@@ -124,23 +124,13 @@ def reference_probe(estimator):
     return 1 - rel[:, 16:].mean(1).numpy()
 
 
-def pcr_over_ridge(arm, seed, level):
-    """Distance from the model's predictions to the nearest PCR, divided by that to the nearest ridge, at a matched
-    error (above 1: closer to ridge); None if the run never reaches it."""
-    r = run(arm, seed)
-    dist = {k: r.at(v, level) for k, v in r.dist.items()}
-    if None in dist.values():
-        return None
-    return nearest(dist, "pcr_") / nearest(dist, "ridge_")
+PEAK_LEVELS = (0.15, 0.1, 0.07, 0.05, 0.04, 0.03)  # matched errors at which Figure 3b reads Muon's lead
 
 
 def fig_h1(level=0.04):
-    arms = ORDER + ["Muon, p = 0"]
-    profile = {(arm, s): run(arm, s).at(run(arm, s).probe, level) for arm in arms for s in SEEDS}
     j = np.arange(1, D + 1)
-    fig = plt.figure(figsize=(W, 3.45))
-    gs = fig.add_gridspec(2, 2, width_ratios=[2.05, 1], height_ratios=[1.2, 1], hspace=0.55, wspace=0.62, top=0.9)
-    ax = top = fig.add_subplot(gs[0, 0])
+    fig, axs = plt.subplots(1, 2, figsize=(W, 2.2))
+    ax = axs[0]
     ax.axvspan(11.5, 15.5, color=BAND, lw=0, zorder=0)
     ax.text(13.5, -0.97, "12–15", fontsize=7, color=INK2, ha="center", va="bottom")
     f_pcr = reference_probe(pcr(torch.tensor(spectrum(D)), 11))
@@ -150,7 +140,7 @@ def fig_h1(level=0.04):
     ax.annotate("PCR", (18, f_pcr[17]), xytext=(0, 4), textcoords="offset points", fontsize=7.5, ha="center")
     ax.annotate("ridge", (18, f_ridge[17]), xytext=(0, 4), textcoords="offset points", fontsize=7.5, ha="center")
     for arm in ("SGD", "Muon, p = 1", "AdamW", "Muon"):  # AdamW and Muon, the comparison, drawn on top
-        F = np.array([profile[arm, s] for s in SEEDS])
+        F = np.array([run(arm, s).at(run(arm, s).probe, level) for s in SEEDS])
         m, sd = F.mean(0), F.std(0, ddof=1)
         main = arm in ("AdamW", "Muon")
         ax.plot(j, m, LS[arm], color=COL[arm], lw=1.9 if main else 1.0, zorder=5 if main else 4)
@@ -160,46 +150,31 @@ def fig_h1(level=0.04):
     ax.set_xticks([1, 5, 10, 15, 20])
     ax.set_xlim(0.5, 20.5)
     ax.set_ylim(-1.05, 1.1)
+    ax.set_xlabel("input direction $j$ (most common $\\rightarrow$ rarest)")
     ax.set_ylabel("probe score $f_j$")
-    ax.set_title("(a) Probe scores")
+    ax.set_title(f"(a) Probe scores at error {level:g}")
     grid(ax)
 
-    ax = fig.add_subplot(gs[1, 0], sharex=top)
-    ax.axvspan(11.5, 15.5, color=BAND, lw=0, zorder=0)
-    for k, (a, b, label) in enumerate((("Muon", "AdamW", "Muon $-$ AdamW"),
-                                       ("Muon, p = 0", "Muon, p = 1", "Muon: $p{=}0$ $-$ $p{=}1$"))):
-        diff = np.array([profile[a, s] - profile[b, s] for s in SEEDS])
-        x = j + (k - 0.5) * 0.4
-        ax.bar(x, diff.mean(0), width=0.4, color=COL[a], label=label, zorder=2)
-        ax.errorbar(x, diff.mean(0), yerr=diff.std(0, ddof=1), fmt="none", ecolor=INK, elinewidth=0.6, zorder=3)
+    ax = axs[1]
+    shades = plt.cm.Blues(np.linspace(0.38, 1.0, len(PEAK_LEVELS)))  # darker = lower error, later in training
+    for lv, c in zip(PEAK_LEVELS, shades):
+        lead = np.mean([run("Muon", s).at(run("Muon", s).probe, lv) - run("AdamW", s).at(run("AdamW", s).probe, lv)
+                        for s in SEEDS], 0)
+        k = int(lead.argmax())
+        ax.plot(j, lead, color=c, lw=1.9 if lv == level else 1.2, zorder=3)
+        ax.text(j[k], lead[k] + 0.05, f"{lv:g}", ha="center", va="bottom", fontsize=7, color=c,
+                fontweight="bold" if lv == level else "normal")
     ax.axhline(0, color=INK2, lw=0.6, zorder=1)
-    ax.set_ylim(-0.3, 1.0)
+    ax.set_xticks([1, 5, 10, 15, 20])
+    ax.set_xlim(0.5, 20.5)
+    ax.set_ylim(-0.3, 1.1)
     ax.set_yticks([0, 0.5, 1])
     ax.set_xlabel("input direction $j$ (most common $\\rightarrow$ rarest)")
-    ax.set_ylabel("difference in $f_j$")
-    ax.set_title("(b) Difference in probe score")
-    ax.legend(frameon=False, loc="upper left", fontsize=7, handlelength=1.2)
+    ax.set_ylabel("Muon $-$ AdamW in $f_j$")
+    ax.set_title("(b) Muon's lead, at six matched errors")
     grid(ax)
-
-    ax = fig.add_subplot(gs[:, 1])
-    rng = np.random.default_rng(0)  # vertical jitter only
-    for i, arm in enumerate(arms):
-        r = np.array([x for x in (pcr_over_ridge(arm, s, lv) for lv in LEVELS for s in SEEDS) if x is not None])
-        ax.scatter(r, i + rng.uniform(-0.17, 0.17, len(r)), s=9, color=COL[arm], lw=0, alpha=0.85, zorder=3)
-        ax.plot([r.mean()] * 2, [i - 0.3, i + 0.3], color=INK, lw=1.1, zorder=4)
-        ax.text(1.46, i, f"{(r > 1).sum()}/{len(r)}", fontsize=7, va="center", ha="left", color=INK2)
-    ax.axvline(1, color=INK, lw=0.8, zorder=1)
-    ax.text(0.97, -0.85, "$\\leftarrow$ PCR", fontsize=7, ha="right", va="center", color=INK2)
-    ax.text(1.03, -0.85, "ridge $\\rightarrow$", fontsize=7, ha="left", va="center", color=INK2)
-    ax.set_yticks(range(len(arms)), [NAME[a] for a in arms])
-    ax.tick_params(axis="y", length=0)
-    ax.set_ylim(len(arms) - 0.5, -1.2)
-    ax.set_xlim(0.74, 1.6)
-    ax.set_xticks([0.8, 1, 1.2, 1.4], ["0.8", "1", "1.2", "1.4"])
-    ax.set_xlabel("distance to PCR / to ridge")
-    ax.set_title("(c) Closer to PCR or ridge?")
-    grid(ax, "x")
-    legend_row(fig, ORDER, y=0.95)
+    legend_row(fig, ORDER)
+    fig.tight_layout(w_pad=1.6)
     fig.savefig(f"{OUT}/fig_h1.pdf", metadata=NO_DATE)
 
 

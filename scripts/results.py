@@ -130,13 +130,22 @@ def algorithm():
     for arm in ARMS:
         reads = [S[arm, s, lv] for s in SEEDS for lv in LEVELS if S[arm, s, lv]]
         print(f"  {arm:12s} closer to ridge than to PCR in {sum(x['pcr'] > x['ridge'] for x in reads)}/{len(reads)} "
-              f"(Figure 3c; distance to PCR / to ridge {min(x['pcr'] / x['ridge'] for x in reads):.2f}-"
+              f"(distance to PCR / to ridge {min(x['pcr'] / x['ridge'] for x in reads):.2f}-"
               f"{max(x['pcr'] / x['ridge'] for x in reads):.2f})")
     for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1")):
         lead = np.mean([S[a, s, 0.04]["f"] - S[b, s, 0.04]["f"] for s in SEEDS], 0)
-        print(f"  Figure 3b, at error 0.04, {a} - {b} probe score on directions 12-15: "
+        print(f"  at error 0.04, {a} - {b} probe score on directions 12-15: "
               + " ".join(f"{v:+.2f}" for v in lead[11:15]) + f" (sum {lead[11:15].sum():+.2f}); summed over the other "
               f"directions 3-20: {lead[2:11].sum() + lead[15:].sum():+.2f}")
+    header("Section 3.2 and Figure 3b: the direction where the probe-score lead peaks, at each matched error (mean over "
+           "seeds; how many seeds lead there; average lead over directions 3-20)")
+    for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1")):
+        cells = []
+        for lv in (0.5, 0.3, 0.2, 0.15, 0.1, 0.07, 0.05, 0.04, 0.03):
+            d = np.array([scores(a, s, lv)["f"] - scores(b, s, lv)["f"] for s in SEEDS])
+            k = int(d.mean(0).argmax())
+            cells.append(f"{lv}: dir {k + 1} {d.mean(0)[k]:+.2f} ({(d[:, k] > 0).sum()}/{len(d)}, avg {d[:, 2:].mean():+.3f})")
+        print(f"  {a} - {b}: " + "; ".join(cells))
     far = [x["gd"] / min(x["pcr"], x["ridge"]) for x in (S[arm, s, 0.04] for arm in ARMS for s in SEEDS)]
     print(f"  at error 0.04, the nearest one-step gradient descent is {min(far):.0f}-{max(far):.0f} times farther than the nearer "
           "of PCR and ridge")
