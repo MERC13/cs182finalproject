@@ -179,26 +179,30 @@ def fig_h1(level=0.04):
 
 
 def fig_h2(level=0.04):
-    arms = ("AdamW", "Muon, p = 1", "Muon", "Muon, p = 0")
-    fig, axs = plt.subplots(1, 2, figsize=(W, 2.0))
-    for ax, t, digits, title in ((axs[0], -1.0, 3, "(a) Toward common directions ($t = -1$)"),
-                                 (axs[1], 1.0, 2, "(b) Toward rare directions ($t = +1$)")):
+    """Error at the two strongest query shifts, relative to AdamW in the same seed (paired, as the t-tests are)."""
+    arms = ("Muon, p = 1", "Muon", "Muon, p = 0")
+    fig, axs = plt.subplots(1, 2, figsize=(W, 2.05))
+    for ax, t, title, lim, ticks in ((axs[0], -1.0, "(a) Toward common directions ($t = -1$)", (-30, 120), [-25, 0, 25, 50, 75, 100]),
+                                     (axs[1], 1.0, "(b) Toward rare directions ($t = +1$)", (-8, 4.8), [-6, -4, -2, 0, 2, 4])):
         i = SHIFTS.index(t)
-        E = {a: np.array([run(a, s).shift_at(level)[i] for s in SEEDS]) for a in arms}
-        top = max(E[a].mean() + E[a].std(ddof=1) for a in arms)
+        E = {a: np.array([run(a, s).shift_at(level)[i] for s in SEEDS]) for a in arms + ("AdamW",)}
+        base = E["AdamW"].mean()
         for k, a in enumerate(arms):
-            v = E[a]
-            ax.bar(k, v.mean(), width=0.6, color=COL[a], zorder=2)
-            ax.errorbar(k, v.mean(), yerr=v.std(ddof=1), fmt="none", ecolor=INK, elinewidth=0.9, capsize=2, zorder=3)
-            ax.scatter(k + np.linspace(-0.13, 0.13, len(SEEDS)), v, s=5, color=INK, lw=0, alpha=0.6, zorder=4)
-            label = f"{v.mean():.{digits}f}"
-            if a != "AdamW":
-                label += f"\n({(v - E['AdamW']).mean() / E['AdamW'].mean():+.0%})".replace("-", "\u2212")
-            ax.text(k, top * 1.05, label, ha="center", va="bottom", fontsize=7, linespacing=1.1)
+            d = 100 * (E[a] - E["AdamW"]) / base  # each seed's difference from AdamW, in % of AdamW's mean error
+            ax.bar(k, d.mean(), width=0.6, color=COL[a], zorder=2)
+            ax.errorbar(k, d.mean(), yerr=d.std(ddof=1), fmt="none", ecolor=INK, elinewidth=0.9, capsize=2, zorder=3)
+            ax.scatter(k + np.linspace(-0.13, 0.13, len(SEEDS)), d, s=6, color=INK, lw=0, alpha=0.7, zorder=4)
+            ax.text(k, lim[1] - 0.04 * (lim[1] - lim[0]), f"{d.mean():+.0f}%".replace("-", "\u2212"), ha="center",
+                    va="top", fontsize=7.5)
+        ax.axhline(0, color=INK, lw=0.8, zorder=1)
+        ax.text(2.42, 0.02 * (lim[1] - lim[0]), f"AdamW\n= {base:.3f}" if base < 0.1 else f"AdamW\n= {base:.2f}", fontsize=7,
+                va="bottom", ha="left", color=INK2, linespacing=1.0)
         ax.set_xticks(range(len(arms)), [SHORT[a] for a in arms])
         ax.tick_params(axis="x", length=0)
-        ax.set_ylim(0, top * 1.42)
-        ax.set_ylabel("error")
+        ax.set_xlim(-0.5, 3.0)
+        ax.set_ylim(*lim)
+        ax.set_yticks(ticks)
+        ax.set_ylabel("error vs AdamW's (%)")
         ax.set_title(title)
         grid(ax)
     fig.tight_layout(w_pad=2.0)

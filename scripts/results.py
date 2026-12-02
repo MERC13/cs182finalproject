@@ -189,6 +189,14 @@ def shifts(level=0.04):
             print(f"  {arm:12s} t = {tt:+g}: AdamW's error {base:.3f}; difference {np.mean(d):+.4f} "
                   f"({np.mean(d) / base:+.0%}), higher in {sum(x > 0 for x in d)}/{len(d)}, paired t = {t:+.1f}, "
                   f"two-sided p = {p:.3f}")
+    print("  Figure 4: each seed's error - AdamW's, in % of AdamW's mean error (seeds 10-14)")
+    for tt in (-1.0, 1.0):
+        i = SHIFTS.index(tt)
+        base = np.mean([q["AdamW", s][i] for s in SEEDS])
+        for arm in ("Muon, p = 1", "Muon", "Muon, p = 0"):
+            d = [100 * (q[arm, s][i] - q["AdamW", s][i]) / base for s in SEEDS]
+            print(f"  t = {tt:+g}, {arm:12s} mean {np.mean(d):+.1f}%: " + " ".join(f"{x:+.1f}" for x in d)
+                  + f"  (below 0 in {sum(x < 0 for x in d)}/{len(d)})")
 
 
 def linear_attention():
