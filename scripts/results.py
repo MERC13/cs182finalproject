@@ -164,6 +164,8 @@ def onset():
             cells.append(f"{arm} {sum(y['pcr'] > y['ridge'] for y in x)}/{len(x)}, alpha {alphas[0]:g}-{alphas[-1]:g}")
         d = [scores("Muon", s, lv)["probe"] - scores("AdamW", s, lv)["probe"] for s in SEEDS]
         cells.append(f"Muon - AdamW probe score {np.mean(d):+.3f} (> 0 in {sum(v > 0 for v in d)}/{len(d)})")
+        far = [(scores("Muon", s, lv)[k] > scores("AdamW", s, lv)[k]) for s in SEEDS for k in ("pcr", "ridge")]
+        cells.append(f"Muon farther than AdamW from PCR {sum(far[0::2])}/5, from ridge {sum(far[1::2])}/5")
         print(f"  error {lv:<5}: " + "   ".join(cells))
     # not in the paper (poster questions): below the lowest error AdamW reaches (0.027-0.029), Muon alone
     for lv in (0.02, 0.015, 0.01):
@@ -199,6 +201,21 @@ def shifts(level=0.04):
             d = [100 * (q[arm, s][i] - q["AdamW", s][i]) / base for s in SEEDS]
             print(f"  t = {tt:+g}, {arm:12s} mean {np.mean(d):+.1f}%: " + " ".join(f"{x:+.1f}" for x in d)
                   + f"  (below 0 in {sum(x < 0 for x in d)}/{len(d)})")
+
+
+def shift_levels():
+    header("Section 3.4: shifted queries at the other matched errors (error - AdamW's at t = -1 and t = +1, paired across seeds)")
+    for lv in (0.07,) + LEVELS:
+        q = {(arm, s): run(arm, s).shift_at(lv) for arm in ARMS for s in SEEDS}
+        cells = []
+        for arm in ("Muon", "Muon, p = 0", "Muon, p = 1"):
+            for tt in (-1.0, 1.0):
+                i = SHIFTS.index(tt)
+                base = np.mean([q["AdamW", s][i] for s in SEEDS])
+                d = [q[arm, s][i] - q["AdamW", s][i] for s in SEEDS]
+                cells.append(f"{arm} t={tt:+g}: {np.mean(d) / base:+.0%} (higher in {sum(x > 0 for x in d)}/5, "
+                             f"p = {paired_t(d)[1]:.3f})")
+        print(f"  error {lv}: " + "; ".join(cells))
 
 
 def linear_attention():
@@ -328,6 +345,7 @@ if __name__ == "__main__":
     onset()
     same_path()
     shifts()
+    shift_levels()
     linear_attention()
     training_curve()
     lr_check()
