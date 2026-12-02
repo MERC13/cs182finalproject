@@ -18,7 +18,7 @@ pip install -r requirements.txt
 | Early in training both optimizers' predictors resemble heavily regularized ridge. Once several directions are learned, AdamW's becomes mostly closer to principal component regression (PCR), while Muon's stays closer to ridge at every error, in every seed. Muon leads on the input directions still being learned, and the lead moves to rarer directions as training lowers the error. | Sections 3.2-3.3, Figure 3 |
 | Under query shift this is a trade-off once several directions are learned: on queries shifted strongly toward rare directions Muon's error is 2-6% lower (errors 0.05-0.03; no difference at 0.07); on those shifted toward common ones it is 50-71% higher, from a small base (0.004 on 0.007 at error 0.04). | Section 3.4, Figure 4 |
 | Without the spectral flattening in its update ($p = 1$), Muon is close to AdamW on each measure we report; in linear attention, flattening the update moves the early predictor from PCR-like to ridge-like, and exact flattening keeps it ridge-like later in training. | Section 3.5, Figure 5 |
-| SGD's predictor is farther from PCR than AdamW's in every seed, against the strongest-first prediction for gradient-style training, but its probe scores are not clearly separated from AdamW's or Muon's. | Sections 3.2-3.3 |
+| SGD's predictor is farther from PCR than AdamW's in every seed, against the strongest-first prediction for gradient descent, but its probe scores are not clearly separated from AdamW's or Muon's. | Sections 3.2-3.3 |
 
 ## Reproduce the paper (about a minute)
 
