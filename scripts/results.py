@@ -103,6 +103,9 @@ def speed():
             if None not in steps:
                 cells.append(f"{arm} {np.mean(steps):.0f} ({','.join(map(str, steps))})")
         print(f"  error {level}: " + "   ".join(cells))
+    ratio = [np.mean([run("AdamW", s).first_step(lv) for s in SEEDS]) / np.mean([run("Muon", s).first_step(lv) for s in SEEDS])
+             for lv in LEVELS]
+    print("  AdamW's steps / Muon's (mean over seeds): " + ", ".join(f"{r:.1f} at {lv}" for r, lv in zip(ratio, LEVELS)))
 
 
 def algorithm():
