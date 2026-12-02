@@ -16,7 +16,7 @@ pip install -r requirements.txt
 | --- | --- |
 | Muon reaches each matched error in about three to four times fewer steps than AdamW. | Section 3.1, Figure 2 |
 | At the same error, Muon's predictor is less like principal component regression (PCR) than AdamW's: it leads on the input directions still being learned (12-15 at error 0.04; the lead moves to rarer directions as training lowers the error), and it is closer to ridge than to PCR in every seed at each of the three matched errors, against 3 of these 15 cases for AdamW. | Sections 3.2-3.3, Figure 3 |
-| Out of distribution this is a trade-off: on queries shifted strongly toward rare directions Muon's error is about 3% lower; on those shifted toward common ones it is 66% higher, by 0.004 on an error of 0.007. | Section 3.4, Figure 4 |
+| Under query shift this is a trade-off: on queries shifted strongly toward rare directions Muon's error is about 3% lower; on those shifted toward common ones it is 66% higher, by 0.004 on an error of 0.007. | Section 3.4, Figure 4 |
 | Without the spectral flattening in its update ($p = 1$), Muon is close to AdamW on each measure we report; in linear attention the predictor moves from PCR-like to ridge-like as the update is flattened. | Section 3.5, Figure 5 |
 
 ## Reproduce the paper (about a minute)
