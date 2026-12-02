@@ -147,6 +147,11 @@ def onset():
         d = [scores("Muon", s, lv)["probe"] - scores("AdamW", s, lv)["probe"] for s in SEEDS]
         cells.append(f"Muon - AdamW probe score {np.mean(d):+.3f} (> 0 in {sum(v > 0 for v in d)}/{len(d)})")
         print(f"  error {lv:<5}: " + "   ".join(cells))
+    # not in the paper (poster questions): below the lowest error AdamW reaches (0.027-0.029), Muon alone
+    for lv in (0.02, 0.015, 0.01):
+        x = [y for y in (scores("Muon", s, lv) for s in SEEDS) if y]
+        print(f"  error {lv:<5}: Muon alone (AdamW never gets here): closer to ridge than to PCR in "
+              f"{sum(y['pcr'] > y['ridge'] for y in x)}/{len(x)} seeds that reach it")
 
 
 def shifts(level=0.04):

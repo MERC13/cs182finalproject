@@ -1,4 +1,4 @@
-"""The paper's figures, from the logs in runs/. Writes figures/*.pdf.
+"""The paper's figures, and the poster's training-loss plot, from the logs in runs/. Writes figures/*.pdf.
 
   python scripts/figures.py
 """
@@ -286,9 +286,50 @@ def fig_linattn():
     fig.savefig(f"{OUT}/fig_linattn.pdf", metadata=NO_DATE)
 
 
+def bayes_floor(samples=4000):
+    """The lowest possible training loss: the best estimator's error (divided by d), averaged over the N predictions
+    in a prompt. With fewer than d examples the task is underdetermined, so even the best estimator errs."""
+    lam = np.asarray(spectrum(D), dtype=float)
+    g = np.random.default_rng(0)
+    err = [1.0]  # no examples: the best prediction is zero
+    for k in range(1, N):
+        if k >= D:
+            err.append(0.0)
+            continue
+        X = g.standard_normal((samples, k, D)) * np.sqrt(lam)
+        err.append(float(np.mean(np.einsum("j,sjj->s", lam, np.eye(D) - np.linalg.pinv(X) @ X)) / D))
+    return float(np.mean(err))
+
+
+def fig_train_loss():
+    """For the poster: the training loss, i.e. the squared error of every prediction in the prompt divided by d."""
+    fig, ax = plt.subplots(figsize=(W / 2, 2.1))
+    for arm in ORDER:
+        runs = [run(arm, s) for s in SEEDS]
+        last = min(r.steps[-1] for r in runs)
+        keep = lambda r: (r.steps > 0) & (r.steps <= last)
+        loss = np.array([r.train_loss[keep(r)] for r in runs])
+        band(ax, runs[0].steps[keep(runs[0])], loss.mean(0), loss.std(0, ddof=1), arm)
+    floor = bayes_floor()
+    ax.axhline(floor, color=INK2, lw=0.9, ls=(0, (4, 2)))
+    ax.text(3980, floor * 0.95, f"best possible: {floor:.3f}", ha="right", va="top", fontsize=7, color=INK2)
+    ax.set_yscale("log")
+    ax.set_ylim(0.075, 1.0)
+    ax.set_yticks([0.1, 0.2, 0.5, 1], ["0.1", "0.2", "0.5", "1"])
+    ax.minorticks_off()
+    steps_axis(ax)
+    ax.set_xlabel("training step")
+    ax.set_ylabel("training loss")
+    ax.set_title("Training loss (all 41 predictions per prompt)")
+    grid(ax)
+    handles = [plt.Line2D([], [], color=COL[a], ls=LS[a], lw=1.8) for a in ORDER]
+    ax.legend(handles, [NAME[a] for a in ORDER], frameon=False, loc="upper right", handlelength=2.0)
+    fig.savefig(f"{OUT}/fig_train_loss.pdf", metadata=NO_DATE)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for make in (fig_loss, fig_h1, fig_h2, fig_linattn):
+    for make in (fig_loss, fig_h1, fig_h2, fig_linattn, fig_train_loss):
         make()
         plt.close("all")
     print("wrote", ", ".join(sorted(os.listdir(OUT))))

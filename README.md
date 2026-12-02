@@ -23,7 +23,7 @@ pip install -r requirements.txt
 
 ```bash
 python scripts/results.py        # every number in the paper, section by section
-python scripts/figures.py        # figures/*.pdf
+python scripts/figures.py        # figures/*.pdf (the paper's, plus the poster's training-loss plot)
 ```
 
 Both read only the committed logs in `runs/`. Each section of the `results.py` output names the part of the paper it
@@ -77,7 +77,7 @@ model = GPT2.load("runs/garg_scale/muon_s10.pt")   # model(x, y) -> predictions
 | `icl/linattn.py` | linear attention: model, exact losses, learning-rate sweep |
 | `icl/analysis.py` | reading the logs at a matched error |
 | `scripts/` | `results.py`, `figures.py` and `check_reruns.py` |
-| `figures/` | the paper's figures |
+| `figures/` | the paper's figures, and `fig_train_loss.pdf` for the poster |
 | `runs/garg_scale/` | logs (`.json`) and final weights (`.pt`) of the 12-layer GPT-2 runs |
 | `runs/garg_lr/` | the learning-rate check (Appendix B) |
 | `runs/linattn.json`, `runs/linattn_rotated.json` | the linear-attention runs (inputs aligned with the axes, and rotated) |
