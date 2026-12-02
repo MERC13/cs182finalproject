@@ -165,6 +165,14 @@ def algorithm():
         print(f"  at error 0.04, {a} - {b} probe score on directions 12-15: "
               + " ".join(f"{v:+.2f}" for v in lead[11:15]) + f" (sum {lead[11:15].sum():+.2f}); summed over the other "
               f"directions 3-20: {lead[2:11].sum() + lead[15:].sum():+.2f}")
+    for arm in ("Muon", "AdamW"):
+        f = np.mean([S[arm, s, 0.04]["f"] for s in SEEDS], 0)
+        print(f"  at error 0.04, {arm} probe score on directions 12-15: " + " ".join(f"{v:+.2f}" for v in f[11:15]))
+    d = [np.clip(S["Muon", s, 0.04]["f"][2:], 0, None).mean() - np.clip(S["AdamW", s, 0.04]["f"][2:], 0, None).mean()
+         for s in SEEDS]
+    t, pv = paired_t(d)
+    print(f"  at error 0.04, Muon - AdamW probe score over directions 3-20 with negative scores clipped to 0: mean "
+          f"{np.mean(d):+.3f}; per seed {per_seed(d)}; paired t = {t:+.1f}, two-sided p = {pv:.3f}")
     header("Section 3.2, Figure 3b and Appendix E: the direction where the probe-score lead peaks, at each matched error (mean over "
            "seeds; how many seeds lead there; average lead over directions 3-20)")
     for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1")):
