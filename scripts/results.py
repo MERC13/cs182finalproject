@@ -137,7 +137,7 @@ def speed():
 def algorithm():
     S = {(arm, s, lv): scores(arm, s, lv) for arm in ARMS for s in SEEDS for lv in LEVELS}
     keys = (("probe", "probe score"), ("pcr", "distance to PCR"), ("ridge", "distance to ridge"))
-    header("Sections 3.2-3.3 and Figure 3, at error 0.04: mean +- s.d. over seeds (probe score: directions 3-20), the "
+    header("Sections 3.2-3.5, Figure 3 and Appendix E, at error 0.04: mean +- s.d. over seeds (probe score: directions 3-20), the "
            "nearest PCR_m and ridge alpha (Figure 3a), and paired differences")
     for arm in ARMS:
         v = lambda k: np.array([S[arm, s, 0.04][k] for s in SEEDS])
@@ -150,7 +150,7 @@ def algorithm():
             t, pv = paired_t(d)
             print(f"  {a} - {b}, {name}: mean {np.mean(d):+.3f}; per seed {per_seed(d)}; paired t = {t:+.1f}, "
                   f"two-sided p = {pv:.3f}")
-    header("Sections 3.2-3.3: errors 0.05, 0.04 and 0.03 together (15 seed-error pairs)")
+    header("Sections 3.2-3.5 and Appendix E: errors 0.05, 0.04 and 0.03 together (15 seed-error pairs)")
     for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1"), ("Muon", "SGD"), ("SGD", "AdamW")):
         pairs = [(S[a, s, lv], S[b, s, lv]) for s in SEEDS for lv in LEVELS if S[a, s, lv] and S[b, s, lv]]
         print(f"  {a} vs {b}: probe score higher in {sum(x['probe'] > y['probe'] for x, y in pairs)}/{len(pairs)}, "
@@ -165,7 +165,7 @@ def algorithm():
         print(f"  at error 0.04, {a} - {b} probe score on directions 12-15: "
               + " ".join(f"{v:+.2f}" for v in lead[11:15]) + f" (sum {lead[11:15].sum():+.2f}); summed over the other "
               f"directions 3-20: {lead[2:11].sum() + lead[15:].sum():+.2f}")
-    header("Section 3.2 and Figure 3b: the direction where the probe-score lead peaks, at each matched error (mean over "
+    header("Section 3.2, Figure 3b and Appendix E: the direction where the probe-score lead peaks, at each matched error (mean over "
            "seeds; how many seeds lead there; average lead over directions 3-20)")
     for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1")):
         cells = []
@@ -180,7 +180,7 @@ def algorithm():
 
 
 def onset():
-    header("Section 3.3: when the differences appear (seeds closer to ridge than to PCR, nearest ridge alpha, "
+    header("Section 3.3 and Appendix E: when the differences appear (seeds closer to ridge than to PCR, nearest ridge alpha, "
            "Muon - AdamW probe score)")
     for lv in ONSET + LEVELS:
         cells = []
@@ -201,7 +201,7 @@ def onset():
 
 
 def shifts(level=0.04):
-    header(f"Section 3.4 and Figure 4: shifted queries at error {level}")
+    header(f"Section 3.4, Figure 4 and Appendix E: shifted queries at error {level}")
     q = {(arm, s): run(arm, s).shift_at(level) for arm in ARMS for s in SEEDS}
     print("  error / AdamW's, range over seeds, for each shift t (t < 0: common-ward, t > 0: rare-ward)")
     for arm in ("Muon", "Muon, p = 0", "Muon, p = 1"):
@@ -230,7 +230,7 @@ def shifts(level=0.04):
 
 
 def shift_levels():
-    header("Section 3.4: shifted queries at the other matched errors (error - AdamW's at t = -1 and t = +1, paired across seeds)")
+    header("Section 3.4 and Appendix E: shifted queries at the other matched errors (error - AdamW's at t = -1 and t = +1, paired across seeds)")
     for lv in (0.07,) + LEVELS:
         q = {(arm, s): run(arm, s).shift_at(lv) for arm in ARMS for s in SEEDS}
         cells = []
@@ -245,7 +245,7 @@ def shift_levels():
 
 
 def linear_attention():
-    header("Section 3.5 and Figure 5: linear attention, PCR fit / ridge fit (averaged over excess losses 0.5 to 0.1) and "
+    header("Section 3.5, Figure 5 and Appendix E: linear attention, PCR fit / ridge fit (averaged over excess losses 0.5 to 0.1) and "
            "rare-ward loss / Adam's (same seed) at excess loss 0.1; median [min-max] over seeds")
     for path in ("runs/linattn.json", "runs/linattn_rotated.json"):
         lam, runs = linattn(path)
@@ -278,7 +278,7 @@ def linear_attention():
     print(f"  runs/linattn.json at excess loss 0.1 (Section 3.5): per-direction errors computed from the gains alone give "
           f"the exact loss to within {dev[:, 0].max():.1%} in distribution and {dev[:, 1].max():.1%} on rare-ward queries "
           f"(largest deviation over {len(dev)} runs)")
-    print("  runs/linattn.json at single excess losses (Section 3.5, Limitations): first step at excess loss 0.1, and "
+    print("  runs/linattn.json at single excess losses (Section 3.5, Appendix E): first step at excess loss 0.1, and "
           "PCR fit / ridge fit at 0.1 and at 0.03; min-max over seeds")
     for a in ("sgd", "adam", "muon", "muon_p0"):
         steps = [int(np.argmax(by[a, s]["excess"] <= 0.1)) for s in seeds]  # logged every step
@@ -329,7 +329,7 @@ def lr_check():
 
 
 def robustness():
-    header("Robustness check (Section 3.3, '4 with a finer grid'): the ridge grid (eleven values of alpha) is coarser than the PCR "
+    header("Robustness check (Appendix E, '4 with a finer grid'): the ridge grid (eleven values of alpha) is coarser than the PCR "
            "family, so refine alpha between grid points; seeds closer to ridge than to PCR, on the grid -> refined")
     for lv in ONSET + LEVELS:
         cells = []
