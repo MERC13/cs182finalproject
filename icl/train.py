@@ -107,7 +107,7 @@ def main():
             g["lr"] = lr * min(1.0, (step + 1) / WARMUP)
         x, y = sampler.sample(BATCH)
         x, y = x.to(dev), y.to(dev)
-        with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=dev.type == "cpu"):
+        with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=dev.type in ("cpu", "cuda")):
             pred = model(x, y)
         loss = ((pred.float() - y) ** 2).mean()
         if not math.isfinite(loss.item()):
