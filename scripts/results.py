@@ -108,7 +108,7 @@ def speed():
 def algorithm():
     S = {(arm, s, lv): scores(arm, s, lv) for arm in ARMS for s in SEEDS for lv in LEVELS}
     keys = (("probe", "probe score"), ("pcr", "distance to PCR"), ("ridge", "distance to ridge"))
-    header("Table 1 and Sections 3.2-3.3, at error 0.04: mean +- s.d. over seeds (probe score: directions 3-20), the "
+    header("Sections 3.2-3.3 and Figure 3, at error 0.04: mean +- s.d. over seeds (probe score: directions 3-20), the "
            "nearest PCR_m and ridge alpha (Figure 3a), and paired differences")
     for arm in ARMS:
         v = lambda k: np.array([S[arm, s, 0.04][k] for s in SEEDS])
@@ -126,10 +126,14 @@ def algorithm():
               f"farther from PCR in {sum(x['pcr'] > y['pcr'] for x, y in pairs)}/{len(pairs)}")
     for arm in ARMS:
         reads = [S[arm, s, lv] for s in SEEDS for lv in LEVELS if S[arm, s, lv]]
-        print(f"  {arm:12s} closer to ridge than to PCR in {sum(x['pcr'] > x['ridge'] for x in reads)}/{len(reads)}")
-    lead = np.mean([S["Muon", s, 0.04]["f"] - S["AdamW", s, 0.04]["f"] for s in SEEDS], 0)
-    print(f"  at error 0.04, Muon - AdamW probe score summed over directions 12-15: {lead[11:15].sum():+.2f}; over the "
-          f"other directions 3-20: {lead[2:11].sum() + lead[15:].sum():+.2f}")
+        print(f"  {arm:12s} closer to ridge than to PCR in {sum(x['pcr'] > x['ridge'] for x in reads)}/{len(reads)} "
+              f"(Figure 3c; distance to PCR / to ridge {min(x['pcr'] / x['ridge'] for x in reads):.2f}-"
+              f"{max(x['pcr'] / x['ridge'] for x in reads):.2f})")
+    for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1")):
+        lead = np.mean([S[a, s, 0.04]["f"] - S[b, s, 0.04]["f"] for s in SEEDS], 0)
+        print(f"  Figure 3b, at error 0.04, {a} - {b} probe score on directions 12-15: "
+              + " ".join(f"{v:+.2f}" for v in lead[11:15]) + f" (sum {lead[11:15].sum():+.2f}); summed over the other "
+              f"directions 3-20: {lead[2:11].sum() + lead[15:].sum():+.2f}")
     far = [x["gd"] / min(x["pcr"], x["ridge"]) for x in (S[arm, s, 0.04] for arm in ARMS for s in SEEDS)]
     print(f"  at error 0.04, the nearest one-step gradient descent is {min(far):.0f}-{max(far):.0f} times farther than the nearer "
           "of PCR and ridge")
