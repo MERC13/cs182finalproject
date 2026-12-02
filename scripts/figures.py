@@ -116,7 +116,7 @@ PEAK_LEVELS = (0.15, 0.1, 0.07, 0.05, 0.04, 0.03)  # matched errors at which Fig
 
 
 def fig_h1(level=0.04):
-    """Figure 3: probe scores at error 0.04, and Muon's per-direction lead at six matched errors (+-1 s.d. at each
+    """Figure 3: probe scores at error 0.04, and Muon's per-direction lead at six errors (+-1 s.d. at each
     peak)."""
     j = np.arange(1, D + 1)
     fig, axs = plt.subplots(1, 2, figsize=(W, 2.25))
@@ -153,7 +153,7 @@ def fig_h1(level=0.04):
     ax.axhline(0, color=INK2, lw=0.6, zorder=1)
     ax.set_xticks([1, 5, 10, 15, 20]); ax.set_xlim(0.5, 20.5); ax.set_ylim(-0.3, 1.18); ax.set_yticks([0, 0.5, 1])
     ax.set_xlabel("input direction $j$ (most common $\\rightarrow$ rarest)"); ax.set_ylabel("Muon $-$ AdamW in $f_j$")
-    ax.set_title("(b) Muon's lead, at six matched errors"); grid(ax)
+    ax.set_title("(b) Muon's lead, at six errors"); grid(ax)
     fig.tight_layout(w_pad=1.6)
     fig.savefig(f"{OUT}/fig_h1.pdf", metadata=NO_DATE)
 

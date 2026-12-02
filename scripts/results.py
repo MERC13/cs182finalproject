@@ -188,7 +188,7 @@ def shifts(level=0.04):
             base = np.mean([q["AdamW", s][i] for s in SEEDS])
             d = [q[arm, s][i] - q["AdamW", s][i] for s in SEEDS]
             t, p = paired_t(d)
-            print(f"  {arm:12s} t = {tt:+g}: AdamW's error {base:.3f}; difference {np.mean(d):+.4f} "
+            print(f"  {arm:12s} t = {tt:+g}: AdamW's error {base:.4f}; difference {np.mean(d):+.4f} "
                   f"({np.mean(d) / base:+.0%}), higher in {sum(x > 0 for x in d)}/{len(d)}, paired t = {t:+.1f}, "
                   f"two-sided p = {p:.3f}")
     print("  Figure 4: each seed's error - AdamW's, in % of AdamW's mean error (seeds 10-14)")
@@ -286,7 +286,7 @@ def lr_check():
 
 
 def robustness():
-    header("Robustness check, not quoted in the paper: the ridge grid (eleven values of alpha) is coarser than the PCR "
+    header("Robustness check (Section 3.3, '4 with a finer grid'): the ridge grid (eleven values of alpha) is coarser than the PCR "
            "family, so refine alpha between grid points; seeds closer to ridge than to PCR, on the grid -> refined")
     for lv in ONSET + LEVELS:
         cells = []
