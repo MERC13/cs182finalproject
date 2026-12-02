@@ -1,6 +1,6 @@
-# How Optimizers Shape In-Context Learning
+# Optimizers Learn Different In-Context Predictors
 
-Code and data for our CS 182 paper, *How Optimizers Shape In-Context Learning*. We train a GPT-2 (Garg et al.'s
+Code and data for our CS 182 paper, *Optimizers Learn Different In-Context Predictors*. We train a GPT-2 (Garg et al.'s
 12-layer model) and one-layer linear attention on in-context linear regression whose inputs vary much more along some
 directions than others, with SGD, AdamW and Muon, and compare the in-context algorithm each one learns whenever they
 reach the same error, along training.
@@ -16,8 +16,9 @@ pip install -r requirements.txt
 | --- | --- |
 | Muon reaches each matched error in about three to four times fewer steps than AdamW. | Section 3.1, Figure 2 |
 | Early in training both optimizers' predictors resemble heavily regularized ridge. Once several directions are learned, AdamW's becomes mostly closer to principal component regression (PCR), while Muon's stays closer to ridge at every error, in every seed. Muon leads on the input directions still being learned, and the lead moves to rarer directions as training lowers the error. | Sections 3.2-3.3, Figure 3 |
-| Under query shift this is a trade-off: on queries shifted strongly toward rare directions Muon's error is 2-6% lower (errors 0.05-0.03); on those shifted toward common ones it is 50-71% higher, from a small base (0.004 on 0.007 at error 0.04). | Section 3.4, Figure 4 |
-| Without the spectral flattening in its update ($p = 1$), Muon is close to AdamW on each measure we report; in linear attention the predictor moves from PCR-like to ridge-like as the update is flattened. | Section 3.5, Figure 5 |
+| Under query shift this is a trade-off once several directions are learned: on queries shifted strongly toward rare directions Muon's error is 2-6% lower (errors 0.05-0.03; no difference at 0.07); on those shifted toward common ones it is 50-71% higher, from a small base (0.004 on 0.007 at error 0.04). | Section 3.4, Figure 4 |
+| Without the spectral flattening in its update ($p = 1$), Muon is close to AdamW on each measure we report; in linear attention, flattening the update moves the early predictor from PCR-like to ridge-like, and exact flattening keeps it ridge-like later in training. | Section 3.5, Figure 5 |
+| SGD's predictor is farther from PCR than AdamW's in every seed, against the strongest-first prediction for gradient-style training, but its probe scores are not clearly separated from AdamW's or Muon's. | Sections 3.2-3.3 |
 
 ## Reproduce the paper (about a minute)
 
@@ -42,12 +43,12 @@ differ in the last digits).
 ## Retrain everything
 
 ```bash
-grep -v '^#' jobs.txt | xargs -P 4 -L 1 python -m icl.train   # 35 GPT-2 runs, 1-5 CPU hours each
+grep -v '^#' jobs.txt | xargs -P 4 -L 1 python -m icl.train   # 35 GPT-2 runs, 1-5 CPU hours each (81 core-hours logged over 30 runs)
 python -m icl.linattn runs/linattn.json                       # linear attention, about 5 minutes on 4 cores
 python -m icl.linattn runs/linattn_rotated.json --rotated     # the same with the inputs in a random basis
 ```
 
-The final weights of every GPT-2 run are next to its log:
+The final weights of the 25 main GPT-2 runs (`runs/garg_scale/`) are next to their logs; the 10 short learning-rate-check runs keep only their logs:
 
 ```python
 from icl.model import GPT2
@@ -63,6 +64,7 @@ model = GPT2.load("runs/garg_scale/muon_s10.pt")   # model(x, y) -> predictions
 | probe score | how well the model predicts a task that depends on one input direction only (1: perfect, 0: as good as predicting zero) |
 | gain | in linear attention: how much of a direction the model uses, as a fraction of the best one-layer model (1: optimal, 0: ignored); PCR is a 0/1 step, ridge falls off gradually |
 | PCR / ridge | the two reference algorithms: PCR uses the strongest directions and ignores the rest; ridge shrinks every direction, the weak ones more |
+| fit ratio | in linear attention: how much worse a 0/1 step (PCR) fits the gains than a smooth ridge curve; above 1 means ridge-like |
 | $p$ | the flattening power: Muon's update with its singular values raised to $p$ (1: no flattening, 0: full, as in Muon) |
 
 ## Layout

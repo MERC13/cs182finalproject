@@ -6,6 +6,7 @@ The sections follow the paper, and each header names the section, figure or tabl
 a robustness check that the paper does not quote.
 """
 import functools
+import glob
 import json
 import math
 import os
@@ -80,6 +81,31 @@ def setup():
     total = sum(p.numel() for p in model.parameters())
     hidden = sum(p.numel() for n, p in model.named_parameters() if n.startswith("blocks.") and p.ndim == 2)
     print(f"  GPT-2 parameters: {total / 1e6:.1f}M, of which {1 - hidden / total:.1%} are trained by AdamW under Muon")
+    walls = [json.load(open(f)).get("wall") for f in sorted(glob.glob("runs/garg_*/*.json"))]
+    logged = [w for w in walls if w]
+    print(f"  compute: {sum(logged) / 3600:.0f} CPU core-hours logged over {len(logged)} of the {len(walls)} GPT-2 runs "
+          f"(the others did not log wall time)")
+
+
+def references():
+    header("Figure 3a and Sections 2.3, 3.4: the reference curves on probe tasks, and how the query shifts weight the "
+           "directions")
+    import torch
+    from icl.data import eval_prompts
+    from icl.estimators import at_every_k, pcr, ridge
+    from icl.train import D, EVAL_SEED, N
+    lam = spectrum(D)
+    probe = eval_prompts(lam, N, EVAL_SEED, SHIFTS)["probe"]
+    x, y, j = probe["x"].double(), probe["y"].double(), probe["j"]
+    for name, est in (("PCR, m = 11", pcr(torch.tensor(lam), 11)), ("ridge, alpha = 1", ridge(1.0))):
+        pred = at_every_k(x, y, est)
+        rel = torch.stack([((pred[j == i] - y[j == i]) ** 2).sum(0) / (y[j == i] ** 2).sum(0) for i in range(D)])
+        f = 1 - rel[:, 16:].mean(1).numpy()
+        print(f"  {name:16s} probe score on directions 12-20: " + " ".join(f"{v:+.2f}" for v in f[11:]))
+    for t in (-1.0, 0.5, 1.0):
+        q = lam ** (1 - 2 * t); q = q / q.sum()
+        print(f"  t = {t:+g}: share of the query variance on direction 1: {q[0]:.1%}; on directions 16-20: {q[15:].sum():.0%}; "
+              f"on 12-15: {q[11:15].sum():.0%}; isotropic: {bool(np.allclose(q, q[0]))}")
 
 
 def matched_errors():
@@ -118,14 +144,14 @@ def algorithm():
         print(f"  {arm:12s} " + "  ".join(f"{name} {v(k).mean():.3f} +- {v(k).std(ddof=1):.3f}" for k, name in keys)
               + f"  | nearest PCR_m m = {sorted(set(v('nearest_m').tolist()), key=int)}, ridge alpha = "
               f"{sorted(set(v('nearest_a').tolist()))}")
-    for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1"), ("Muon", "SGD")):
+    for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1"), ("Muon", "SGD"), ("SGD", "AdamW")):
         for k, name in keys:
             d = [S[a, s, 0.04][k] - S[b, s, 0.04][k] for s in SEEDS]
             t, pv = paired_t(d)
             print(f"  {a} - {b}, {name}: mean {np.mean(d):+.3f}; per seed {per_seed(d)}; paired t = {t:+.1f}, "
                   f"two-sided p = {pv:.3f}")
     header("Sections 3.2-3.3: errors 0.05, 0.04 and 0.03 together (15 seed-error pairs)")
-    for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1"), ("Muon", "SGD")):
+    for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1"), ("Muon", "SGD"), ("SGD", "AdamW")):
         pairs = [(S[a, s, lv], S[b, s, lv]) for s in SEEDS for lv in LEVELS if S[a, s, lv] and S[b, s, lv]]
         print(f"  {a} vs {b}: probe score higher in {sum(x['probe'] > y['probe'] for x, y in pairs)}/{len(pairs)}, "
               f"farther from PCR in {sum(x['pcr'] > y['pcr'] for x, y in pairs)}/{len(pairs)}")
@@ -342,6 +368,7 @@ if __name__ == "__main__":
     matched_errors()
     speed()
     algorithm()
+    references()
     onset()
     same_path()
     shifts()
