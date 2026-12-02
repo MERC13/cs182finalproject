@@ -2,8 +2,8 @@
 
 Code and data for our CS 182 paper, *How Optimizers Shape In-Context Learning*. We train a GPT-2 (Garg et al.'s
 12-layer model) and one-layer linear attention on in-context linear regression whose inputs vary much more along some
-directions than others, with SGD, AdamW and Muon, and compare the in-context algorithm each one learns at the same
-error.
+directions than others, with SGD, AdamW and Muon, and compare the in-context algorithm each one learns whenever they
+reach the same error, along training.
 
 ```bash
 git clone --depth 1 https://github.com/MERC13/cs182finalproject   # about 1 GB, mostly final weights
@@ -15,8 +15,8 @@ pip install -r requirements.txt
 | Finding | Paper |
 | --- | --- |
 | Muon reaches each matched error in about three to four times fewer steps than AdamW. | Section 3.1, Figure 2 |
-| At the same error, Muon's predictor is less like principal component regression (PCR) than AdamW's: it leads on the input directions still being learned (12-15 at error 0.04; the lead moves to rarer directions as training lowers the error), and it is closer to ridge than to PCR in every seed at each of the three matched errors, against 3 of these 15 cases for AdamW. | Sections 3.2-3.3, Figure 3 |
-| Under query shift this is a trade-off: on queries shifted strongly toward rare directions Muon's error is about 3% lower; on those shifted toward common ones it is 66% higher, by 0.004 on an error of 0.007. | Section 3.4, Figure 4 |
+| Early in training both optimizers' predictors resemble heavily regularized ridge. Once several directions are learned, AdamW's becomes mostly closer to principal component regression (PCR), while Muon's stays closer to ridge at every error, in every seed. Muon leads on the input directions still being learned, and the lead moves to rarer directions as training lowers the error. | Sections 3.2-3.3, Figure 3 |
+| Under query shift this is a trade-off: on queries shifted strongly toward rare directions Muon's error is 2-6% lower (errors 0.05-0.03); on those shifted toward common ones it is 50-71% higher, from a small base (0.004 on 0.007 at error 0.04). | Section 3.4, Figure 4 |
 | Without the spectral flattening in its update ($p = 1$), Muon is close to AdamW on each measure we report; in linear attention the predictor moves from PCR-like to ridge-like as the update is flattened. | Section 3.5, Figure 5 |
 
 ## Reproduce the paper (about a minute)
@@ -59,9 +59,9 @@ model = GPT2.load("runs/garg_scale/muon_s10.pt")   # model(x, y) -> predictions
 | Term | Meaning |
 | --- | --- |
 | error | mean squared error after 40 examples, divided by the input dimension (1 = predicting zero) |
-| matched error | the error at which optimizers are compared: 0.04, checked at 0.05 and 0.03 |
+| matched error | an error both optimizers reach; we compare at every error from 0.5 to 0.03, summarize at 0.05-0.03 and show single snapshots at 0.04 |
 | probe score | how well the model predicts a task that depends on one input direction only (1: perfect, 0: as good as predicting zero) |
-| gain | in linear attention: the weight the model puts on a direction, as a fraction of the optimal one (1: optimal, 0: ignored) |
+| gain | in linear attention: how much of a direction the model uses, as a fraction of the best one-layer model (1: optimal, 0: ignored); PCR is a 0/1 step, ridge falls off gradually |
 | PCR / ridge | the two reference algorithms: PCR uses the strongest directions and ignores the rest; ridge shrinks every direction, the weak ones more |
 | $p$ | the flattening power: Muon's update with its singular values raised to $p$ (1: no flattening, 0: full, as in Muon) |
 
