@@ -238,7 +238,7 @@ def fig_linattn():
     ax.set_yticks([0.5, 1, 2, 5], ["0.5", "1", "2", "5"])
     ax.minorticks_off()
     ax.set_xticks(x, [])
-    ax.set_ylabel("PCR / ridge residual")
+    ax.set_ylabel("fit ratio (PCR / ridge residual)")
     ax.set_title("(b) PCR- or ridge-like")
     ax = fig.add_subplot(gs[1, 1])
     rare = lambda arm: [at_excess(by[arm, s], by[arm, s]["qloss"], 0.1) / at_excess(by["adam", s], by["adam", s]["qloss"], 0.1)
