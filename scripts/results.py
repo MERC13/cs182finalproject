@@ -121,7 +121,9 @@ def algorithm():
     for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1"), ("Muon", "SGD")):
         for k, name in keys:
             d = [S[a, s, 0.04][k] - S[b, s, 0.04][k] for s in SEEDS]
-            print(f"  {a} - {b}, {name}: mean {np.mean(d):+.3f}; per seed {per_seed(d)}")
+            t, pv = paired_t(d)
+            print(f"  {a} - {b}, {name}: mean {np.mean(d):+.3f}; per seed {per_seed(d)}; paired t = {t:+.1f}, "
+                  f"two-sided p = {pv:.3f}")
     header("Sections 3.2-3.3: errors 0.05, 0.04 and 0.03 together (15 seed-error pairs)")
     for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1"), ("Muon", "SGD")):
         pairs = [(S[a, s, lv], S[b, s, lv]) for s in SEEDS for lv in LEVELS if S[a, s, lv] and S[b, s, lv]]

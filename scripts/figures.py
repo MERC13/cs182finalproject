@@ -198,7 +198,7 @@ def fig_linattn():
     for key, arm in (("sgd", "SGD"), ("adam", "AdamW"), ("muon_p1", "Muon, p = 1"), ("muon", "Muon")):
         P = np.array([at_excess(by[key, s], by[key, s]["gain"], 0.1) for s in seeds])
         ax.plot(j, np.median(P, 0), LS[arm], color=COL[arm], marker="o", ms=3, lw=1.8 if arm == "Muon" else 1.3,
-                label=NAME[arm].replace("AdamW", "Adam"), zorder=3)
+                label=NAME[arm], zorder=3)
         ax.fill_between(j, P.min(0), P.max(0), color=COL[arm], alpha=0.15, lw=0)
     ax.set_xlabel("input direction $j$ (most common $\\rightarrow$ rarest)")
     ax.set_ylabel("fraction of optimal gain")
@@ -222,7 +222,7 @@ def fig_linattn():
             pos[b] = max(pos[b], pos[a] + gap)
         for (arm, m), p in zip(baselines, 10 ** pos if log else pos):
             ax.axhline(m, color=COL[arm], lw=1.1, ls=(0, (4, 2)), zorder=2)
-            ax.text(5.55, p, NAME[arm].replace("AdamW", "Adam"), fontsize=7, va="center")
+            ax.text(5.55, p, NAME[arm], fontsize=7, va="center")
         ax.set_xlim(-0.4, 5.4)
         grid(ax)
 
@@ -246,7 +246,7 @@ def fig_linattn():
     knob(ax, [rare(f"muon_p{p:g}") for p in powers], [("AdamW", 1.0), ("Muon", np.median(rare("muon")))])
     ax.set_xticks(x, [f"{p:g}" for p in powers])
     ax.set_xlabel("flattening power $p$ (1: none, 0: full)")
-    ax.set_ylabel("loss / Adam's")
+    ax.set_ylabel("loss / AdamW's")
     ax.set_title("(c) Queries shifted to rare directions")
     fig.savefig(f"{OUT}/fig_linattn.pdf", metadata=NO_DATE)
 
