@@ -109,3 +109,36 @@ def pcr_ridge_ratio(r, lam, levels=np.logspace(np.log10(0.5), np.log10(0.1), 8))
                      np.min(np.sum((g - shapes) ** 2, 1))]
                     for g in (np.clip(at_excess(r, r["gain"], lv), 0, 1.2) for lv in levels)])
     return res[:, 0].mean() / res[:, 1].mean()
+
+
+@cache
+def frontier_rule():
+    """The frontier at each matched error: the four directions just past the number of directions used by the PCR
+    reference nearest to AdamW's predictions (median over seeds). Fixed before the per-direction results were read."""
+    with open("runs/frontier/frontier_rule.json") as f:
+        return {float(k): v for k, v in json.load(f).items()}
+
+
+@cache
+def direction_records(key, seed):
+    """Per-direction query test of one rerun (scripts/frontier_rerun.py); its training matched the committed log."""
+    with open(f"runs/frontier/dir_{key}_s{seed}.json") as f:
+        r = json.load(f)
+    assert not r["mismatches"], r["mismatches"]
+    return r["records"]
+
+
+def direction_at(key, seed, level, field):
+    """Per-direction error of the t = +1 query restricted to one direction ('slope_err': the part of the prediction
+    that follows the query along that direction; 'full_err': the whole prediction), or 'qshift' for the whole t = +1
+    query, in the paper's units, where the same prompts' unshifted error crosses `level` (as Run.shift_at)."""
+    i0, i1, sc = SHIFTS.index(0.0), SHIFTS.index(1.0), shift_scale()
+    recs = direction_records(key, seed)
+    get = (lambda r: np.array(r["qshift_err"])[i1] * sc[i1]) if field == "qshift" else (lambda r: np.array(r[field]) / D)
+    t0 = [np.array(r["qshift_err"])[i0] * sc[i0] for r in recs]
+    for k in range(1, len(recs)):
+        if t0[k - 1] > level >= t0[k]:
+            w = (np.log(t0[k - 1]) - np.log(level)) / (np.log(t0[k - 1]) - np.log(t0[k]))
+            a, b = get(recs[k - 1]), get(recs[k])
+            return np.exp(np.log(a) + w * (np.log(b) - np.log(a)))
+    return None

@@ -16,7 +16,7 @@ pip install -r requirements.txt
 | --- | --- |
 | Muon reaches each matched error in about three to four times fewer steps than AdamW. | Section 3.1, Figure 2 |
 | Muon leads on the input directions still being learned, and the lead moves to rarer directions as training lowers the error. Early in training both optimizers' predictors resemble heavily regularized ridge. Once several directions are learned, AdamW's becomes mostly closer to principal component regression (PCR), while Muon's stays closer to ridge than to PCR in every seed, though farther than AdamW's from both. | Sections 3.2-3.3, Figure 3 |
-| Under query shift this is a trade-off once several directions are learned: on queries shifted strongly toward rare directions Muon's error is 2-6% lower (errors 0.05-0.03; no difference at 0.07); on those shifted toward common ones it is 50-71% higher, from a small base (0.004 on 0.007 at error 0.04). | Section 3.4, Figure 4 |
+| Under query shift this is a trade-off: on queries shifted toward common directions Muon's error is 50-71% higher, from a small base (0.004 on 0.007 at error 0.04); on queries shifted toward rare directions, restricted to the directions still being learned, it is 16-27% lower in every seed at every matched error from 0.1 down. | Section 3.4, Figure 4, Appendix E |
 | Without the spectral flattening in its update ($p = 1$), Muon is close to AdamW on each measure we report; in linear attention, flattening the update moves the early predictor from PCR-like to ridge-like, and exact flattening keeps it ridge-like later in training. | Section 3.5, Figure 5 |
 | SGD's predictor is farther from PCR than AdamW's in every seed, against the strongest-first prediction for gradient descent, but its probe scores are not clearly separated from AdamW's or Muon's. | Sections 3.2-3.3, Appendix E |
 
@@ -78,10 +78,11 @@ model = GPT2.load("runs/garg_scale/muon_s10.pt")   # model(x, y) -> predictions
 | `icl/train.py` | GPT-2 training and evaluation |
 | `icl/linattn.py` | linear attention: model, exact losses, learning-rate sweep |
 | `icl/analysis.py` | reading the logs at a matched error |
-| `scripts/` | `results.py`, `figures.py` and `check_reruns.py` |
+| `scripts/` | `results.py`, `figures.py`, `check_reruns.py`, and `frontier_rerun.py` (the per-direction query test of Figure 4b) |
 | `figures/` | the paper's figures |
 | `runs/garg_scale/` | logs (`.json`) and final weights (`.pt`) of the 12-layer GPT-2 runs |
 | `runs/garg_lr/` | the learning-rate check (Appendix B) |
+| `runs/frontier/` | per-direction query test: reruns of the AdamW and Muon runs that reproduce their logs exactly, with queries restricted to one direction (Figure 4b) |
 | `runs/linattn.json`, `runs/linattn_rotated.json` | the linear-attention runs (inputs aligned with the axes, and rotated) |
 | `jobs.txt` | the command for every GPT-2 run |
 

@@ -17,7 +17,8 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
-from icl.analysis import SEEDS, SHIFTS, at_excess, linattn, nearest, pcr_ridge_ratio, run  # noqa: E402
+from icl.analysis import (SEEDS, SHIFTS, at_excess, direction_at, frontier_rule, linattn, nearest,  # noqa: E402
+                          pcr_ridge_ratio, run)
 from icl.data import spectrum  # noqa: E402
 from icl.model import GPT2  # noqa: E402
 
@@ -371,6 +372,38 @@ def same_path(level=0.04):
     print(f"  Muon vs AdamW at the same error, same seed: RMS gap {min(g):.3f}-{max(g):.3f}")
 
 
+def frontier():
+    header("Section 3.4, Figure 4b and Appendix E: queries shifted toward rare directions (t = +1), restricted to the "
+           "directions still being learned (reruns in runs/frontier, which reproduce the committed logs exactly)")
+    rule = frontier_rule()
+    for lv, F in rule.items():
+        m = int(np.median([int(scores("AdamW", s, lv)["nearest_m"]) for s in SEEDS]))
+        assert F == list(range(m + 1, m + 5)), (lv, m, F)
+    print("  frontier = the four directions just past the median number used by AdamW's nearest PCR (checked against "
+          "the committed logs)")
+    for lv, F in rule.items():
+        idx = [j - 1 for j in F]
+        out = []
+        for field in ("slope_err", "full_err"):
+            a = np.array([direction_at("adamw", s, lv, field)[idx].sum() for s in SEEDS])
+            m = np.array([direction_at("muon", s, lv, field)[idx].sum() for s in SEEDS])
+            d = m - a
+            t, pv = paired_t(d)
+            out.append(f"{100 * d.mean() / a.mean():+.0f}% (lower in {(d < 0).sum()}/{len(d)}, p = {pv:.3f})")
+        a = np.array([direction_at("adamw", s, lv, "qshift") for s in SEEDS])
+        m = np.array([direction_at("muon", s, lv, "qshift") for s in SEEDS])
+        slope_sum = np.mean([direction_at("adamw", s, lv, "slope_err").sum() for s in SEEDS])
+        print(f"  error {lv}: directions {F[0]}-{F[-1]}: Muon - AdamW, slope part {out[0]}; with the offset {out[1]}; "
+              f"whole t = +1 query {100 * (m - a).mean() / a.mean():+.1f}%; AdamW's per-direction slope parts sum to "
+              f"{slope_sum:.3f} against its whole t = +1 error {a.mean():.3f}")
+    lv, idx = 0.04, [j - 1 for j in rule[0.04]]
+    a = np.array([direction_at("adamw", s, lv, "slope_err")[idx].sum() for s in SEEDS])
+    m = np.array([direction_at("muon", s, lv, "slope_err")[idx].sum() for s in SEEDS])
+    print(f"  Figure 4b, error 0.04: per seed {per_seed(100 * (m - a) / a.mean())} (% of AdamW's mean)")
+    diff = np.mean([direction_at("muon", s, lv, "slope_err") - direction_at("adamw", s, lv, "slope_err") for s in SEEDS], 0)
+    print("  error 0.04, Muon - AdamW slope part by direction 1-20: " + " ".join(f"{v:+.4f}" for v in diff))
+
+
 def reference_gap():
     header("Section 3.3: how far apart the PCR and ridge references are, on the same held-out prompts and with the same "
            "distance as the models' (mean squared difference of predictions / d, examples 8-40)")
@@ -403,6 +436,7 @@ if __name__ == "__main__":
     same_path()
     shifts()
     shift_levels()
+    frontier()
     linear_attention()
     training_curve()
     lr_check()

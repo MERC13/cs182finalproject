@@ -15,7 +15,8 @@ import torch  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
-from icl.analysis import SEEDS, SHIFTS, at_excess, linattn, pcr_ridge_ratio, run  # noqa: E402
+from icl.analysis import (SEEDS, SHIFTS, at_excess, direction_at, frontier_rule, linattn,  # noqa: E402
+                          pcr_ridge_ratio, run)
 from icl.data import eval_prompts, spectrum  # noqa: E402
 from icl.estimators import at_every_k, pcr, ridge  # noqa: E402
 from icl.train import D, EVAL_SEED, N  # noqa: E402
@@ -159,28 +160,45 @@ def fig_h1(level=0.04):
 
 
 def fig_h2(level=0.04):
-    """Figure 4: error at the two strongest query shifts relative to AdamW in the same seed (paired, as the t-tests
-    are), in % of AdamW's mean error and, in parentheses, the mean difference."""
+    """Figure 4: (a) error on queries shifted toward common directions, relative to AdamW in the same seed (paired, as
+    the t-tests are), in % of AdamW's mean error and, in parentheses, the mean difference; (b) error on queries shifted
+    toward rare directions, restricted to the directions still being learned, at each matched error (Muon vs AdamW)."""
     arms = ("Muon, p = 1", "Muon", "Muon, p = 0")
     ticks = {"Muon, p = 1": "Muon\n$p{=}1$", "Muon": "Muon\n$\\,$", "Muon, p = 0": "Muon\n$p{=}0$"}
-    fig, axs = plt.subplots(1, 2, figsize=(W, 2.15))
-    for ax, t, title, lim, yt, dig in ((axs[0], -1.0, "(a) Toward common directions ($t = -1$)", (-42, 140), [-25, 0, 25, 50, 75, 100], 4),
-                                       (axs[1], 1.0, "(b) Toward rare directions ($t = +1$)", (-8, 6), [-6, -4, -2, 0, 2, 4], 3)):
-        i = SHIFTS.index(t)
-        E = {a: np.array([run(a, s).shift_at(level)[i] for s in SEEDS]) for a in arms + ("AdamW",)}
-        base = E["AdamW"].mean()
-        for k, a in enumerate(arms):
-            raw = E[a] - E["AdamW"]; d = 100 * raw / base
-            ax.bar(k, d.mean(), width=0.6, color=COL[a], zorder=2)
-            ax.errorbar(k, d.mean(), yerr=d.std(ddof=1), fmt="none", ecolor=INK, elinewidth=0.9, capsize=2, zorder=3)
-            ax.scatter(k + np.linspace(-0.13, 0.13, len(SEEDS)), d, s=6, color=INK, lw=0, alpha=0.7, zorder=4)
-            label = f"{d.mean():+.0f}%\n({raw.mean():+.{dig}f})".replace("-", "−")
-            ax.text(k, lim[1] - 0.03 * (lim[1] - lim[0]), label, ha="center", va="top", fontsize=7, linespacing=1.15)
-        ax.axhline(0, color=INK, lw=0.8, zorder=1)
-        ax.text(2.42, 0.02 * (lim[1] - lim[0]), f"AdamW\n= {base:.{dig}f}", fontsize=7, va="bottom", ha="left", color=INK2, linespacing=1.0)
-        ax.set_xticks(range(len(arms)), [ticks[a] for a in arms]); ax.tick_params(axis="x", length=0)
-        ax.set_xlim(-0.5, 3.0); ax.set_ylim(*lim); ax.set_yticks(yt)
-        ax.set_ylabel("$\\Delta$ error vs AdamW (%)"); ax.set_title(title); grid(ax)
+    fig, axs = plt.subplots(1, 2, figsize=(W, 2.15), gridspec_kw=dict(width_ratios=[1, 1.35]))
+    ax, lim = axs[0], (-42, 140)
+    i = SHIFTS.index(-1.0)
+    E = {a: np.array([run(a, s).shift_at(level)[i] for s in SEEDS]) for a in arms + ("AdamW",)}
+    base = E["AdamW"].mean()
+    for k, a in enumerate(arms):
+        raw = E[a] - E["AdamW"]; d = 100 * raw / base
+        ax.bar(k, d.mean(), width=0.6, color=COL[a], zorder=2)
+        ax.errorbar(k, d.mean(), yerr=d.std(ddof=1), fmt="none", ecolor=INK, elinewidth=0.9, capsize=2, zorder=3)
+        ax.scatter(k + np.linspace(-0.13, 0.13, len(SEEDS)), d, s=6, color=INK, lw=0, alpha=0.7, zorder=4)
+        label = f"{d.mean():+.0f}%\n({raw.mean():+.4f})".replace("-", "−")
+        ax.text(k, lim[1] - 0.03 * (lim[1] - lim[0]), label, ha="center", va="top", fontsize=7, linespacing=1.15)
+    ax.axhline(0, color=INK, lw=0.8, zorder=1)
+    ax.text(2.42, 0.02 * (lim[1] - lim[0]), f"AdamW\n= {base:.4f}", fontsize=7, va="bottom", ha="left", color=INK2, linespacing=1.0)
+    ax.set_xticks(range(len(arms)), [ticks[a] for a in arms]); ax.tick_params(axis="x", length=0)
+    ax.set_xlim(-0.5, 3.0); ax.set_ylim(*lim); ax.set_yticks([-25, 0, 25, 50, 75, 100])
+    ax.set_ylabel("$\\Delta$ error vs AdamW (%)"); ax.set_title("(a) Toward common directions ($t = -1$)"); grid(ax)
+    ax, rule = axs[1], frontier_rule()
+    lvs = sorted(rule, reverse=True)
+    lim = (-55, 30)
+    for k, lv in enumerate(lvs):
+        idx = [j - 1 for j in rule[lv]]
+        a = np.array([direction_at("adamw", s, lv, "slope_err")[idx].sum() for s in SEEDS])
+        m = np.array([direction_at("muon", s, lv, "slope_err")[idx].sum() for s in SEEDS])
+        d = 100 * (m - a) / a.mean()
+        ax.bar(k, d.mean(), width=0.6, color=COL["Muon"], zorder=2)
+        ax.errorbar(k, d.mean(), yerr=d.std(ddof=1), fmt="none", ecolor=INK, elinewidth=0.9, capsize=2, zorder=3)
+        ax.scatter(k + np.linspace(-0.13, 0.13, len(SEEDS)), d, s=6, color=INK, lw=0, alpha=0.7, zorder=4)
+        ax.text(k, lim[1] - 0.03 * (lim[1] - lim[0]), f"{d.mean():+.0f}%".replace("-", "−"), ha="center", va="top", fontsize=7)
+    ax.axhline(0, color=INK, lw=0.8, zorder=1)
+    ax.set_xticks(range(len(lvs)), [f"{lv:g}\n{rule[lv][0]}–{rule[lv][-1]}" for lv in lvs]); ax.tick_params(axis="x", length=0)
+    ax.set_xlim(-0.6, len(lvs) - 0.4); ax.set_ylim(*lim); ax.set_yticks([-50, -25, 0, 25])
+    ax.set_xlabel("matched error, and the directions being learned")
+    ax.set_ylabel("$\\Delta$ error vs AdamW (%)"); ax.set_title("(b) Toward rare directions being learned ($t = +1$)"); grid(ax)
     fig.tight_layout(w_pad=2.0)
     fig.savefig(f"{OUT}/fig_h2.pdf", metadata=NO_DATE)
 
