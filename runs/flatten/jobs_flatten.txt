@@ -1,0 +1,14 @@
+--opt muon --lr 5e-4 --power 0 --steps 4000 --seed 10 --out runs/flatten/muon_p0_lr0.0005_s10.json
+--opt muon --lr 5e-4 --power 0 --steps 4000 --seed 11 --out runs/flatten/muon_p0_lr0.0005_s11.json
+--opt muon --lr 5e-4 --power 0 --steps 4000 --seed 12 --out runs/flatten/muon_p0_lr0.0005_s12.json
+--opt muon --lr 5e-4 --power 0 --steps 4000 --seed 13 --out runs/flatten/muon_p0_lr0.0005_s13.json
+--opt muon --lr 5e-4 --power 0 --steps 4000 --seed 14 --out runs/flatten/muon_p0_lr0.0005_s14.json
+--opt muon --lr 5e-4 --power 0.5 --steps 4000 --seed 10 --out runs/flatten/muon_p0.5_lr0.0005_s10.json
+--opt muon --lr 5e-4 --power 0.25 --steps 4000 --seed 10 --out runs/flatten/muon_p0.25_lr0.0005_s10.json
+--opt muon --lr 5e-4 --power 0.1 --steps 4000 --seed 10 --out runs/flatten/muon_p0.1_lr0.0005_s10.json
+--opt muon --lr 5e-4 --power 0.5 --steps 4000 --seed 11 --out runs/flatten/muon_p0.5_lr0.0005_s11.json
+--opt muon --lr 5e-4 --power 0.25 --steps 4000 --seed 11 --out runs/flatten/muon_p0.25_lr0.0005_s11.json
+--opt muon --lr 5e-4 --power 0.1 --steps 4000 --seed 11 --out runs/flatten/muon_p0.1_lr0.0005_s11.json
+--opt muon --lr 5e-4 --power 0.5 --steps 4000 --seed 12 --out runs/flatten/muon_p0.5_lr0.0005_s12.json
+--opt muon --lr 5e-4 --power 0.25 --steps 4000 --seed 12 --out runs/flatten/muon_p0.25_lr0.0005_s12.json
+--opt muon --lr 5e-4 --power 0.1 --steps 4000 --seed 12 --out runs/flatten/muon_p0.1_lr0.0005_s12.json
