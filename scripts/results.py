@@ -350,28 +350,6 @@ def robustness():
         print(f"  error {lv:<5}: " + "   ".join(cells))
 
 
-def same_path(level=0.04):
-    """Not in the paper (oral exam): is Muon just a faster AdamW? If so, some point on AdamW's run (same seed) would
-    have Muon's probe scores. RMS difference over directions 3-20 to the closest AdamW evaluation, for each arm at
-    the matched error, next to the difference between two seeds of the same optimizer."""
-    header(f"Oral exam: does any point on AdamW's run (same seed) match each model's probe scores at error {level}?")
-    rms = lambda a, b: float(np.sqrt(np.mean((np.asarray(a)[2:] - np.asarray(b)[2:]) ** 2)))
-    for arm in ("Muon, p = 1", "SGD", "Muon", "Muon, p = 0"):
-        gaps, errs = [], []
-        for s in SEEDS:
-            f, a = scores(arm, s, level)["f"], run("AdamW", s)
-            d = [rms(f, row) for row in np.asarray(a.probe)]
-            gaps.append(min(d)); errs.append(a.err[int(np.argmin(d))])
-        print(f"  {arm:12s} closest AdamW point: RMS gap " + " ".join(f"{g:.3f}" for g in gaps)
-              + f" (mean {np.mean(gaps):.3f}), at AdamW error {min(errs):.3f}-{max(errs):.3f}")
-    for arm in ("AdamW", "Muon"):
-        F = [scores(arm, s, level)["f"] for s in SEEDS]
-        g = [rms(F[i], F[j]) for i in range(len(F)) for j in range(i + 1, len(F))]
-        print(f"  two seeds of {arm} at the same error: RMS gap {np.mean(g):.3f} (max {max(g):.3f})")
-    g = [rms(scores("Muon", s, level)["f"], scores("AdamW", s, level)["f"]) for s in SEEDS]
-    print(f"  Muon vs AdamW at the same error, same seed: RMS gap {min(g):.3f}-{max(g):.3f}")
-
-
 def frontier():
     header("Section 3.4, Figure 4b and Appendix E: queries shifted toward rare directions (t = +1), restricted to the "
            "directions still being learned (reruns in runs/frontier, which reproduce the committed logs exactly)")
@@ -433,7 +411,6 @@ if __name__ == "__main__":
     references()
     reference_gap()
     onset()
-    same_path()
     shifts()
     shift_levels()
     frontier()
