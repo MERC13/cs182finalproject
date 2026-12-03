@@ -34,7 +34,7 @@ class Block(nn.Module):
         B, T, C = h.shape
         a = self.ln_1(h)
         q, k, v = (m(a).float().view(B, T, self.heads, C // self.heads).transpose(1, 2) for m in (self.q, self.k, self.v))
-        with torch.autocast(q.device.type, enabled=False):  # attention in float32
+        with torch.autocast("cpu", enabled=False):  # attention in float32
             att = F.scaled_dot_product_attention(q, k, v, is_causal=True)
         h = h + self.o(att.transpose(1, 2).reshape(B, T, C))
         return h + self.proj(F.gelu(self.fc(self.ln_2(h)), approximate="tanh"))
