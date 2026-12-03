@@ -1,0 +1,41 @@
+== progress
+  p = 0, lr 5e-4     s10 running step 2000 err 0.025  s11 running step 2000 err 0.025  s12 running step 2000 err 0.027  s13 running step 2000 err 0.025
+  p = 0.1, lr 5e-4   
+  p = 0.25, lr 5e-4  
+  p = 0.5, lr 5e-4   
+
+== steps to each error (mean, per seed)
+  AdamW              0.05: 1430 [1400, 1350, 1400, 1450, 1550]   0.04: 2030 [2300, 2000, 1750, 2100, 2000]   0.03: 3500 [3600, 3500, 3200, 3500, 3700]
+  Muon, p = 1        0.05: 1220 [1250, 1250, 1100, 1250, 1250]   0.04: 1680 [1700, 1650, 1450, 2000, 1600]   0.03: 2760 [2900, 2900, 2500, 2800, 2700]
+  p = 0.5, lr 5e-4   0.05: []   0.04: []   0.03: []
+  p = 0.25, lr 5e-4  0.05: []   0.04: []   0.03: []
+  p = 0.1, lr 5e-4   0.05: []   0.04: []   0.03: []
+  p = 0, lr 5e-4     0.05: 1050 [1000, 1000, 1050, 1150]   0.04: 1325 [1350, 1300, 1300, 1350]   0.03: 1775 [1750, 1800, 1750, 1800]
+  Muon, p = 0        0.05: 490 [450, 500, 500, 500, 500]   0.04: 680 [700, 700, 650, 650, 700]   0.03: 910 [950, 900, 850, 900, 950]
+  Muon               0.05: 500 [500, 500, 450, 500, 550]   0.04: 610 [600, 550, 600, 650, 650]   0.03: 890 [850, 850, 900, 900, 950]
+
+== at error 0.04: probe score (dirs 3-20), distance to nearest PCR and ridge; ridge-vs-PCR over 0.05-0.03
+  AdamW              n=5  probe 0.133 +- 0.009  PCR 0.0192  ridge 0.0210  closer to ridge in 3/15 (PCR/ridge 0.77-1.03)  nearest m ['11']
+  Muon, p = 1        n=5  probe 0.148 +- 0.013  PCR 0.0195  ridge 0.0210  closer to ridge in 3/15 (PCR/ridge 0.82-1.12)  nearest m ['10', '11']
+  p = 0.5, lr 5e-4   (not at 0.04 yet)
+  p = 0.25, lr 5e-4  (not at 0.04 yet)
+  p = 0.1, lr 5e-4   (not at 0.04 yet)
+  p = 0, lr 5e-4     n=4  probe 0.156 +- 0.019  PCR 0.0219  ridge 0.0210  closer to ridge in 10/12 (PCR/ridge 0.96-1.20)  nearest m ['11']
+  Muon, p = 0        n=5  probe 0.207 +- 0.006  PCR 0.0263  ridge 0.0232  closer to ridge in 15/15 (PCR/ridge 1.09-1.33)  nearest m ['12']
+  Muon               n=5  probe 0.195 +- 0.020  PCR 0.0269  ridge 0.0235  closer to ridge in 15/15 (PCR/ridge 1.06-1.23)  nearest m ['11', '12']
+
+== paired by seed against Muon, p = 1 (same learning rate), at 0.04
+  p = 0, lr 5e-4 - p = 1, probe : +0.029 -0.026 +0.011 +0.019  (> 0 in 3/4)  t = +0.7, P = 0.533
+  p = 0, lr 5e-4 - p = 1, pcr   : +0.004 +0.002 +0.001 +0.003  (> 0 in 4/4)  t = +4.1, P = 0.026
+  p = 0, lr 5e-4 - p = 1, ridge : +0.000 +0.002 +0.000 -0.001  (> 0 in 3/4)  t = +0.1, P = 0.896
+    over 0.05-0.03: probe higher in 10/12, farther from PCR in 12/12
+
+== query shift at 0.04, % vs AdamW (t = -1 common, t = +1 rare, whole query)
+  Muon, p = 1        t=-1: -7.5%  per seed +31 -25 -24 -4 -16  P = 0.505
+  Muon, p = 1        t=+1: +0.2%  per seed -1 +2 -3 +1 +2  P = 0.848
+  p = 0, lr 5e-4     t=-1: -14.5%  per seed +27 -60 -14 -11  P = 0.475
+  p = 0, lr 5e-4     t=+1: +0.9%  per seed +1 +3 -2 +1  P = 0.461
+  Muon, p = 0        t=-1: +51.5%  per seed +58 +71 +50 +88 -9  P = 0.034
+  Muon, p = 0        t=+1: -3.1%  per seed -6 -0 -6 -1 -2  P = 0.063
+  Muon               t=-1: +65.6%  per seed +69 +87 +60 +75 +36  P = 0.002
+  Muon               t=+1: -3.4%  per seed -6 -4 -4 -4 +0  P = 0.029
