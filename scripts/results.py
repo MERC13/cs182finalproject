@@ -74,7 +74,7 @@ def scores(arm, seed, level):
 
 
 def setup():
-    header("Section 2.1: the task and the model")
+    header("Section 3.1: the task and the model")
     lam = spectrum(20)
     print(f"  strongest / weakest direction variance: {lam[0] / lam[-1]:.0f}; top two directions: "
           f"{lam[:2].sum() / lam.sum():.0%} of the variance")
@@ -89,7 +89,7 @@ def setup():
 
 
 def references():
-    header("Figure 3a and Sections 2.3, 3.4: the reference curves on probe tasks, and how the query shifts weight the "
+    header("Figure 3a and Sections 3.3, 4.2: the reference curves on probe tasks, and how the query shifts weight the "
            "directions")
     import torch
     from icl.data import eval_prompts
@@ -110,7 +110,7 @@ def references():
 
 
 def matched_errors():
-    header("Section 2.3: why the matched errors are 0.05, 0.04 and 0.03 (each run's last error, the matched errors "
+    header("Section 3.3: why the matched errors are 0.05, 0.04 and 0.03 (each run's last error, the matched errors "
            "every seed reaches, and how many directions the nearest PCR uses there)")
     for arm in ARMS:
         last = [run(arm, s).err[-1] for s in SEEDS]
@@ -122,7 +122,7 @@ def matched_errors():
 
 
 def speed():
-    header("Section 3.1 and Figure 2b: first step at each matched error (mean, then seeds 10-14)")
+    header("Section 4 and Figure 2b: first step at each matched error (mean, then seeds 10-14)")
     for level in LEVELS:
         cells = []
         for arm in ARMS:
@@ -138,7 +138,7 @@ def speed():
 def algorithm():
     S = {(arm, s, lv): scores(arm, s, lv) for arm in ARMS for s in SEEDS for lv in LEVELS}
     keys = (("probe", "probe score"), ("pcr", "distance to PCR"), ("ridge", "distance to ridge"))
-    header("Sections 3.2-3.5, Figure 3 and Appendix E, at error 0.04: mean +- s.d. over seeds (probe score: directions 3-20), the "
+    header("Sections 4.1-4.3, Figure 3 and Appendix E, at error 0.04: mean +- s.d. over seeds (probe score: directions 3-20), the "
            "nearest PCR_m and ridge alpha (Figure 3a), and paired differences")
     for arm in ARMS:
         v = lambda k: np.array([S[arm, s, 0.04][k] for s in SEEDS])
@@ -151,7 +151,7 @@ def algorithm():
             t, pv = paired_t(d)
             print(f"  {a} - {b}, {name}: mean {np.mean(d):+.3f}; per seed {per_seed(d)}; paired t = {t:+.1f}, "
                   f"two-sided p = {pv:.3f}")
-    header("Sections 3.2-3.5 and Appendix E: errors 0.05, 0.04 and 0.03 together (15 seed-error pairs)")
+    header("Sections 4.1-4.3 and Appendix E: errors 0.05, 0.04 and 0.03 together (15 seed-error pairs)")
     for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1"), ("Muon", "SGD"), ("SGD", "AdamW")):
         pairs = [(S[a, s, lv], S[b, s, lv]) for s in SEEDS for lv in LEVELS if S[a, s, lv] and S[b, s, lv]]
         print(f"  {a} vs {b}: probe score higher in {sum(x['probe'] > y['probe'] for x, y in pairs)}/{len(pairs)}, "
@@ -174,7 +174,7 @@ def algorithm():
     t, pv = paired_t(d)
     print(f"  at error 0.04, Muon - AdamW probe score over directions 3-20 with negative scores clipped to 0: mean "
           f"{np.mean(d):+.3f}; per seed {per_seed(d)}; paired t = {t:+.1f}, two-sided p = {pv:.3f}")
-    header("Section 3.2, Figure 3b and Appendix E: the direction where the probe-score lead peaks, at each matched error (mean over "
+    header("Section 4.1, Figure 3b and Appendix E: the direction where the probe-score lead peaks, at each matched error (mean over "
            "seeds; how many seeds lead there; average lead over directions 3-20)")
     for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1")):
         cells = []
@@ -189,7 +189,7 @@ def algorithm():
 
 
 def onset():
-    header("Section 3.3 and Appendix E: when the differences appear (seeds closer to ridge than to PCR, nearest ridge alpha, "
+    header("Section 4.1 and Appendix E: when the differences appear (seeds closer to ridge than to PCR, nearest ridge alpha, "
            "Muon - AdamW probe score)")
     for lv in ONSET + LEVELS:
         cells = []
@@ -210,7 +210,7 @@ def onset():
 
 
 def shifts(level=0.04):
-    header(f"Section 3.4, Figure 4 and Appendix E: shifted queries at error {level}")
+    header(f"Section 4.2, Figure 4 and Appendix E: shifted queries at error {level}")
     q = {(arm, s): run(arm, s).shift_at(level) for arm in ARMS for s in SEEDS}
     print("  error / AdamW's, range over seeds, for each shift t (t < 0: common-ward, t > 0: rare-ward)")
     for arm in ("Muon", "Muon, p = 0", "Muon, p = 1"):
@@ -239,7 +239,7 @@ def shifts(level=0.04):
 
 
 def shift_levels():
-    header("Section 3.4 and Appendix E: shifted queries at the other matched errors (error - AdamW's at t = -1 and t = +1, paired across seeds)")
+    header("Section 4.2 and Appendix E: shifted queries at the other matched errors (error - AdamW's at t = -1 and t = +1, paired across seeds)")
     for lv in (0.07,) + LEVELS:
         q = {(arm, s): run(arm, s).shift_at(lv) for arm in ARMS for s in SEEDS}
         cells = []
@@ -254,7 +254,7 @@ def shift_levels():
 
 
 def linear_attention():
-    header("Section 3.5, Figure 5 and Appendix E: linear attention, PCR fit / ridge fit (averaged over excess losses 0.5 to 0.1) and "
+    header("Section 4.3, Figure 5 and Appendix E: linear attention, PCR fit / ridge fit (averaged over excess losses 0.5 to 0.1) and "
            "rare-ward loss / Adam's (same seed) at excess loss 0.1; median [min-max] over seeds")
     for path in ("runs/linattn.json", "runs/linattn_rotated.json"):
         lam, runs = linattn(path)
@@ -284,12 +284,12 @@ def linear_attention():
         e = 1 - 2 * rho + rho ** 2 / rho_star
         dev.append((abs(np.sum(lam * e) / d / raw[a, s]["loss"][i] - 1), abs(np.sum(lam_rare * e) / d / raw[a, s]["qloss"][i] - 1)))
     dev = np.array(dev)
-    print(f"  runs/linattn.json at excess loss 0.1 (Section 3.5): per-direction errors computed from the gains alone give "
+    print(f"  runs/linattn.json at excess loss 0.1 (Section 4.3): per-direction errors computed from the gains alone give "
           f"the exact loss to within {dev[:, 0].max():.1%} in distribution and {dev[:, 1].max():.1%} on rare-ward queries "
           f"(largest deviation over {len(dev)} runs)")
-    print("  runs/linattn.json at single excess losses (Section 3.5, Appendix E): first step at excess loss 0.1, and "
+    print("  runs/linattn.json at single excess losses (Section 4.3, Appendix E): first step at excess loss 0.1, and "
           "PCR fit / ridge fit at 0.1 and at 0.03; min-max over seeds")
-    for a in ("sgd", "adam", "muon", "muon_p0"):
+    for a in ("sgd", "adam", "muon") + tuple(f"muon_p{p:g}" for p in (1, 0.75, 0.5, 0.25, 0.1, 0)):
         steps = [int(np.argmax(by[a, s]["excess"] <= 0.1)) for s in seeds]  # logged every step
         cells = []
         for lv in (0.1, 0.03):
@@ -351,7 +351,7 @@ def robustness():
 
 
 def frontier():
-    header("Section 3.4, Figure 4b and Appendix E: queries shifted toward rare directions (t = +1), restricted to the "
+    header("Section 4.2, Figure 4b and Appendix E: queries shifted toward rare directions (t = +1), restricted to the "
            "directions still being learned (reruns in runs/frontier, which reproduce the committed logs exactly)")
     rule = frontier_rule()
     for lv, F in rule.items():
@@ -383,7 +383,7 @@ def frontier():
 
 
 def reference_gap():
-    header("Section 3.3: how far apart the PCR and ridge references are, on the same held-out prompts and with the same "
+    header("Section 4.1: how far apart the PCR and ridge references are, on the same held-out prompts and with the same "
            "distance as the models' (mean squared difference of predictions / d, examples 8-40)")
     import torch
     from icl.data import eval_prompts
