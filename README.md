@@ -1,6 +1,6 @@
-# Same Error, Different Predictor: How Optimizers Treat Weak Directions in In-Context Regression
+# Does the Optimizer Change Which Input Directions a Transformer Learns in Anisotropic In-Context Regression?
 
-Code and data for our CS 182 paper, *Same Error, Different Predictor: How Optimizers Treat Weak Directions in In-Context Regression*. We train a GPT-2 (Garg et al.'s
+Code and data for our CS 182 paper, *Does the Optimizer Change Which Input Directions a Transformer Learns in Anisotropic In-Context Regression?* We train a GPT-2 (Garg et al.'s
 12-layer model) and one-layer linear attention on in-context linear regression whose inputs vary much more along some
 directions than others, with SGD, AdamW and Muon, and compare the in-context predictor each one learns whenever they
 reach the same error, along training.
