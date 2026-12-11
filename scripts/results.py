@@ -2,8 +2,7 @@
 
   python scripts/results.py
 
-The sections follow the paper, and each header names the section, figure or table it supports. The last section is
-a robustness check that the paper does not quote.
+Each header names the sections, figures and tables of the paper that the numbers below it support.
 """
 import functools
 import glob
@@ -142,7 +141,7 @@ def probe_window():
 
 
 def speed():
-    header("Section 4 and Figure 2b: first step at each matched error (mean, then seeds 10-14)")
+    header("Section 4, Figure 2b and Table 2: first step at each matched error (mean, then seeds 10-14)")
     for level in LEVELS:
         cells = []
         for arm in ARMS:
@@ -158,8 +157,8 @@ def speed():
 def algorithm():
     S = {(arm, s, lv): scores(arm, s, lv) for arm in ARMS for s in SEEDS for lv in LEVELS}
     keys = (("probe", "probe score"), ("pcr", "distance to PCR"), ("ridge", "distance to ridge"))
-    header("Sections 4.1-4.3, Figure 3 and Appendix E, at error 0.04: mean +- s.d. over seeds (probe score: directions 3-20), the "
-           "nearest PCR_m and ridge alpha (Figure 3a), and paired differences")
+    header("Sections 4.1-4.3, Figure 3, Table 2 and Appendix E, at error 0.04: mean +- s.d. over seeds (probe score: directions "
+           "3-20), the nearest PCR_m and ridge alpha (Figure 3a), and paired differences")
     for arm in ARMS:
         v = lambda k: np.array([S[arm, s, 0.04][k] for s in SEEDS])
         print(f"  {arm:12s} " + "  ".join(f"{name} {v(k).mean():.3f} +- {v(k).std(ddof=1):.3f}" for k, name in keys)
@@ -171,7 +170,7 @@ def algorithm():
             t, pv = paired_t(d)
             print(f"  {a} - {b}, {name}: mean {np.mean(d):+.3f}; per seed {per_seed(d)}; paired t = {t:+.1f}, "
                   f"two-sided p = {pv:.3f}")
-    header("Sections 4.1-4.3 and Appendix E: errors 0.05, 0.04 and 0.03 together (15 seed-error pairs)")
+    header("Sections 4.1-4.3, Table 2 and Appendix E: errors 0.05, 0.04 and 0.03 together (15 seed-error pairs)")
     for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1"), ("Muon", "SGD"), ("SGD", "AdamW")):
         pairs = [(S[a, s, lv], S[b, s, lv]) for s in SEEDS for lv in LEVELS if S[a, s, lv] and S[b, s, lv]]
         print(f"  {a} vs {b}: probe score higher in {sum(x['probe'] > y['probe'] for x, y in pairs)}/{len(pairs)}, "
@@ -181,6 +180,8 @@ def algorithm():
         print(f"  {arm:12s} closer to ridge than to PCR in {sum(x['pcr'] > x['ridge'] for x in reads)}/{len(reads)} "
               f"(distance to PCR / to ridge {min(x['pcr'] / x['ridge'] for x in reads):.2f}-"
               f"{max(x['pcr'] / x['ridge'] for x in reads):.2f})")
+    header("Figure 1 and Section 4.1, at error 0.04: where the probe-score lead comes from (directions 12-15), and the lead "
+           "with negative scores clipped to zero")
     for a, b in (("Muon", "AdamW"), ("Muon, p = 0", "Muon, p = 1")):
         lead = np.mean([S[a, s, 0.04]["f"] - S[b, s, 0.04]["f"] for s in SEEDS], 0)
         print(f"  at error 0.04, {a} - {b} probe score on directions 12-15: "
@@ -230,7 +231,7 @@ def onset():
 
 
 def shifts(level=0.04):
-    header(f"Section 4.2, Figure 4 and Appendix E: shifted queries at error {level}")
+    header(f"Figure 1, Section 4.2, Figure 4 and Appendix E: shifted queries at error {level}")
     q = {(arm, s): run(arm, s).shift_at(level) for arm in ARMS for s in SEEDS}
     print("  error / AdamW's, range over seeds, for each shift t (t < 0: common-ward, t > 0: rare-ward)")
     for arm in ("Muon", "Muon, p = 0", "Muon, p = 1"):
@@ -274,7 +275,7 @@ def shift_levels():
 
 
 def linear_attention():
-    header("Section 4.3, Figure 5 and Appendix E: linear attention, PCR fit / ridge fit (averaged over excess losses 0.5 to 0.1) and "
+    header("Section 4.3, Figure 5 and Appendices B and E: linear attention, PCR fit / ridge fit (averaged over excess losses 0.5 to 0.1) and "
            "rare-ward loss / Adam's (same seed) at excess loss 0.1; median [min-max] over seeds")
     for path in ("runs/linattn.json", "runs/linattn_rotated.json"):
         lam, runs = linattn(path)
@@ -427,6 +428,36 @@ def reference_gap():
         print(f"  error {lv}: smallest distance from any model (every arm and seed) to its nearer reference: {near:.4f}")
 
 
+def holm(level=0.04, alpha=0.05):
+    header(f"Section 3.3, Table 3 and Appendix E: Holm's correction at level {alpha} over the seven paired tests at error "
+           f"{level} behind the abstract")
+    diffs = {}
+    for k, name in (("probe", "probe score"), ("pcr", "distance to PCR")):
+        diffs[f"Muon - AdamW, {name}"] = [scores("Muon", s, level)[k] - scores("AdamW", s, level)[k] for s in SEEDS]
+    for tt, name in ((-1.0, "t = -1 query"), (1.0, "whole t = +1 query")):
+        i = SHIFTS.index(tt)
+        diffs[f"Muon - AdamW, {name}"] = [run("Muon", s).shift_at(level)[i] - run("AdamW", s).shift_at(level)[i]
+                                          for s in SEEDS]
+    idx = [j - 1 for j in frontier_rule()[level]]
+    for field, name in (("slope_err", "frontier, odd part"), ("full_err", "frontier, whole prediction")):
+        diffs[f"Muon - AdamW, {name}"] = [direction_at("muon", s, level, field)[idx].sum()
+                                          - direction_at("adamw", s, level, field)[idx].sum() for s in SEEDS]
+    diffs["SGD - AdamW, distance to PCR"] = [scores("SGD", s, level)["pcr"] - scores("AdamW", s, level)["pcr"]
+                                             for s in SEEDS]
+    ps = sorted((paired_t(d)[1], name) for name, d in diffs.items())
+    passed, stopped = 0, False
+    for i, (pv, name) in enumerate(ps):
+        bound = alpha / (len(ps) - i)
+        if stopped:
+            verdict = "not significant (the procedure has stopped)"
+        elif pv <= bound:
+            verdict, passed = "passes", passed + 1
+        else:
+            verdict, stopped = "fails", True
+        print(f"  {i + 1}. {name}: p = {pv:.3f} against {alpha} / {len(ps) - i} = {bound:.4f}, {verdict}")
+    print(f"  {passed} of {len(ps)} pass")
+
+
 if __name__ == "__main__":
     setup()
     matched_errors()
@@ -443,3 +474,4 @@ if __name__ == "__main__":
     training_curve()
     lr_check()
     robustness()
+    holm()

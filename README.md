@@ -15,11 +15,14 @@ pip install -r requirements.txt
 | Finding | Paper |
 | --- | --- |
 | Muon reaches each matched error in 3-4 times fewer steps than AdamW. | Section 4, Figure 2 |
-| At the same error, Muon leads on the input directions still being learned, and the lead moves to rarer directions as training goes on. | Section 4.1, Figure 3 |
-| AdamW's predictor becomes closer to principal component regression (PCR), which drops weak directions; Muon's stays closer to ridge than to PCR, though farther than AdamW's from both: a softer cutoff. | Section 4.1 |
+| At the same error, Muon leads on the input directions still being learned, and the lead moves to rarer directions as training goes on. Much of the lead is AdamW predicting worse than zero there, so with negative scores clipped to zero it shrinks from 0.062 to 0.013 at error 0.04. | Section 4.1, Figure 3 |
+| AdamW's predictor becomes closer to principal component regression (PCR), which drops weak directions. Muon's stays closer to ridge than to PCR, though farther than AdamW's from both, so it cuts off weak directions more softly. Neither reference fits any model closely. | Section 4.1, Table 2 |
 | On shifted queries, Muon's error is 26-71% higher toward common directions, from a small base, and 16-27% lower on the rare directions still being learned, but at most 6% lower over whole rare-shifted queries. | Section 4.2, Figure 4, Appendix E |
-| Without spectral flattening, Muon behaves like AdamW; in linear attention, flattening switches the early predictor from PCR-like to ridge-like (standard Muon drifts back toward PCR later). | Section 4.3, Figure 5 |
+| In linear attention, flattening the update switches the early predictor from PCR-like to ridge-like at matched speed (standard Muon drifts back toward PCR later). In the GPT-2, Muon without flattening behaves like AdamW, but it also needs a lower learning rate and loses Muon's speed-up, so there flattening and speed cannot be separated. | Section 4.3, Figure 5 |
 | SGD's GPT-2 predictor is also less PCR-like than AdamW's, against the strongest-first prediction for gradient descent. | Section 4.1, Appendix E |
+
+GPT-2 comparisons are paired across five seeds, and linear-attention results use three seeds. Five of the seven tests
+behind the paper's abstract pass Holm's correction (Appendix E).
 
 ## Reproduce the paper (about a minute)
 
@@ -66,7 +69,7 @@ model = GPT2.load("runs/garg_scale/muon_s10.pt")   # model(x, y) -> predictions
 | --- | --- |
 | error | mean squared error after 40 examples, divided by the input dimension (1 = predicting zero) |
 | matched error | an error both optimizers reach; we compare at every error from 0.5 to 0.03, summarize at 0.05-0.03 and show single snapshots at 0.04 |
-| probe score | how well the model predicts a task that depends on one input direction only (1: perfect, 0: as good as predicting zero) |
+| probe score | how well the model predicts a task that depends on one input direction only (1: perfect, 0: as good as predicting zero, below 0: worse than predicting zero) |
 | gain | in linear attention: how much of a direction the model uses, as a fraction of the best one-layer model (1: optimal, 0: ignored); PCR is a 0/1 step, ridge falls off gradually |
 | frontier | at a matched error, the four directions just past those used by the PCR nearest to AdamW: the directions still being learned |
 | PCR / ridge | the two reference algorithms: PCR uses the strongest directions and ignores the rest; ridge shrinks every direction, the weak ones more |

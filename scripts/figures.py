@@ -22,7 +22,7 @@ from icl.estimators import at_every_k, pcr, ridge  # noqa: E402
 from icl.train import D, EVAL_SEED, N  # noqa: E402
 
 OUT = "figures"
-NO_DATE = {"CreationDate": None}  # PDFs without a timestamp, so reruns are byte-identical
+NO_DATE = {"CreationDate": None}  # PDFs without a timestamp, so reruns on one machine are byte-identical
 W = 5.5  # text width, inches
 LEVELS = (0.05, 0.04, 0.03)  # the matched errors
 ORDER = ["SGD", "AdamW", "Muon, p = 1", "Muon"]
