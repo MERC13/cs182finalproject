@@ -121,6 +121,26 @@ def matched_errors():
     print(f"  nearest PCR_m over every arm, seed and matched error: m = {min(m)}-{max(m)} of 20")
 
 
+def probe_window():
+    header("Table 1 and Appendix B: Muon - AdamW probe score (directions 3-20) when it averages the predictions after "
+           "k0 to 40 examples, for every k0 from 1 to 40 (the paper uses k0 = 16)")
+    from icl.analysis import ARMS as LOGS
+    probe_k = {}
+    for arm in ("Muon", "AdamW"):
+        for s in SEEDS:
+            with open(f"runs/garg_scale/{LOGS[arm].format(s)}.json") as f:
+                probe_k[arm, s] = np.array([e["probe_err_k"] for e in json.load(f)["evals"]])
+    for lv in LEVELS:
+        leads = {}
+        for k0 in range(1, 41):
+            f = {a: [run(a, s).at(1 - probe_k[a, s][:, :, k0:].mean(2), lv)[2:].mean() for s in SEEDS]
+                 for a in ("Muon", "AdamW")}
+            leads[k0] = [m - a for m, a in zip(f["Muon"], f["AdamW"])]
+        means = [np.mean(d) for d in leads.values()]
+        print(f"  error {lv}: mean {min(means):+.3f} to {max(means):+.3f} (k0 = 16: {np.mean(leads[16]):+.3f}); > 0 in at "
+              f"least {min(sum(v > 0 for v in d) for d in leads.values())}/{len(SEEDS)} seeds for every k0")
+
+
 def speed():
     header("Section 4 and Figure 2b: first step at each matched error (mean, then seeds 10-14)")
     for level in LEVELS:
@@ -397,6 +417,10 @@ def reference_gap():
         return float((((refs[a] - refs[b]) ** 2).mean(0) / D)[8:].mean())
     for a, b in (("pcr_11", "ridge_1"), ("pcr_12", "ridge_1"), ("pcr_10", "pcr_11"), ("ridge_1", "ridge_3")):
         print(f"  {a} vs {b}: {gap(a, b):.4f}")
+    by_k = (((refs["pcr_11"] - refs["ridge_1"]) ** 2).mean(0) / D).numpy()
+    print("  pcr_11 vs ridge_1 at single numbers of examples k (Section 3.3, Table 1 and Appendix B: why the distances start at 8): "
+          + "  ".join(f"{k}: {by_k[k]:.4f}" for k in (1, 2, 4, 6, 8)) + f"; any k from 8 to 40: {by_k[8:].min():.4f}-"
+          f"{by_k[8:].max():.4f}")
     for lv in LEVELS:
         reads = [x for arm in ARMS for s in SEEDS if (x := scores(arm, s, lv))]
         near = min(min(x["pcr"], x["ridge"]) for x in reads)
@@ -406,6 +430,7 @@ def reference_gap():
 if __name__ == "__main__":
     setup()
     matched_errors()
+    probe_window()
     speed()
     algorithm()
     references()

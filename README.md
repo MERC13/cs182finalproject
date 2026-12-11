@@ -17,7 +17,7 @@ pip install -r requirements.txt
 | Muon reaches each matched error in 3-4 times fewer steps than AdamW. | Section 4, Figure 2 |
 | At the same error, Muon leads on the input directions still being learned, and the lead moves to rarer directions as training goes on. | Section 4.1, Figure 3 |
 | AdamW's predictor becomes closer to principal component regression (PCR), which drops weak directions; Muon's stays closer to ridge than to PCR, though farther than AdamW's from both: a softer cutoff. | Section 4.1 |
-| On shifted queries, Muon's error is 26-71% higher toward common directions, from a small base, and 16-27% lower on the rare directions still being learned. | Section 4.2, Figure 4, Appendix E |
+| On shifted queries, Muon's error is 26-71% higher toward common directions, from a small base, and 16-27% lower on the rare directions still being learned, but at most 6% lower over whole rare-shifted queries. | Section 4.2, Figure 4, Appendix E |
 | Without spectral flattening, Muon behaves like AdamW; in linear attention, flattening switches the early predictor from PCR-like to ridge-like (standard Muon drifts back toward PCR later). | Section 4.3, Figure 5 |
 | SGD's GPT-2 predictor is also less PCR-like than AdamW's, against the strongest-first prediction for gradient descent. | Section 4.1, Appendix E |
 
