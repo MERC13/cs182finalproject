@@ -16,8 +16,8 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
-from icl.analysis import (SEEDS, SHIFTS, at_excess, direction_at, frontier_rule, linattn, nearest,  # noqa: E402
-                          pcr_ridge_ratio, run)
+from icl.analysis import (LR_CHECK, SEEDS, SHIFTS, at_excess, direction_at, frontier_rule, linattn,  # noqa: E402
+                          nearest, pcr_ridge_ratio, run)
 from icl.data import spectrum  # noqa: E402
 from icl.model import GPT2  # noqa: E402
 
@@ -330,16 +330,9 @@ def training_curve():
 
 
 def lr_check():
-    header("Appendix B: learning-rate check (seed 10, training loss over steps 1,400-1,500)")
-    grids = {  # the rate used in the main runs, and the logs of every rate tried
-        "SGD": (0.1, {0.03: "garg_lr/sgd_lr0.03_s10", 0.1: "garg_scale/sgd_s10", 0.3: "garg_lr/sgd_lr0.3_s10"}),
-        "AdamW": (3e-4, {1e-4: "garg_lr/adamw_lr1e-4_s10", 3e-4: "garg_scale/adamw_s10",
-                         5e-4: "garg_lr/adamw_lr5e-4_s10", 1e-3: "garg_lr/adamw_lr1e-3_s10"}),
-        "Muon": (0.007, {0.0025: "garg_lr/muon_lr0.0025_s10", 0.007: "garg_scale/muon_s10",
-                         0.02: "garg_lr/muon_lr0.02_s10"}),
-        "Muon, p = 1": (5e-4, {1.5e-4: "garg_lr/muon_pow1_lr0.00015_s10", 5e-4: "garg_scale/muon_pow1_lr0.0005_s10",
-                               1.5e-3: "garg_lr/muon_pow1_lr0.0015_s10", 7e-3: "garg_lr/muon_pow1_lr0.007_s10"}),
-    }
+    header("Appendix B, Table 1 and Figure 7: learning-rate check (seed 10): training loss over steps 1,400-1,500, and "
+           "held-out error after 40 examples")
+    grids = LR_CHECK  # the rate used in the main runs, and the logs of every rate tried
     probe = {}
     for arm, (used, logs) in grids.items():
         loss = {}
@@ -356,6 +349,22 @@ def lr_check():
     slow = [f"{arm} {lr:g}" for arm in ("AdamW", "Muon") for lr in grids[arm][1] if (arm, lr) not in probe]
     print(f"  Muon's probe score at error 0.05 exceeds AdamW's in {wins}/{len(pairs)} pairs of rates (rates that reach "
           f"error 0.05 within 1,500 steps; not reached: {', '.join(slow) or 'none'})")
+    print("  Figure 7: held-out error after 40 examples at step 1,500, and (in brackets) the first step at error 0.05 "
+          "within 1,500 steps")
+    for arm, (used, logs) in grids.items():
+        end = {lr: run(path).err[run(path).steps == 1500][0] for lr, path in logs.items()}
+        first = {lr: run(path).first_step(0.05) for lr, path in logs.items()}
+        best = min(end, key=end.get)
+        print(f"  {arm:12s} " + "  ".join(f"{lr:g}: {v:.4f} [{first[lr] if first[lr] and first[lr] <= 1500 else '-'}]"
+                                           for lr, v in end.items())
+              + f"   used {used:g} is {end[used] / end[best] - 1:.1%} above the best ({best:g})")
+    used, logs = grids["Muon"]
+    a, b = run(logs[used]), run(logs[0.0025])
+    steps = b.steps[(b.steps > 0) & (b.steps <= 1500)]
+    ahead = np.array([a.err[a.steps == s][0] < b.err[b.steps == s][0] for s in steps])
+    k = int(np.argmin(ahead)) if not ahead.all() else len(ahead)
+    print(f"  Muon: the rate used has lower held-out error than 0.0025 at every evaluation from step {steps[0]} to "
+          f"{steps[k - 1]}, and at {ahead[k:].sum()} of the {len(ahead) - k} evaluations after that")
 
 
 def robustness():

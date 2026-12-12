@@ -90,7 +90,7 @@ model = GPT2.load("runs/garg_scale/muon_s10.pt")   # model(x, y) -> predictions
 | `scripts/` | `results.py`, `figures.py`, `check_reruns.py`, and `frontier_rerun.py` (the per-direction query test of Figure 4b) |
 | `figures/` | the paper's figures |
 | `runs/garg_scale/` | logs (`.json`) and final weights (`.pt`) of the 12-layer GPT-2 runs |
-| `runs/garg_lr/` | the learning-rate check (Appendix B) |
+| `runs/garg_lr/` | the learning-rate check (Appendix B, Figure 7) |
 | `runs/frontier/` | per-direction query test: reruns of the AdamW and Muon runs that reproduce their logs exactly, with queries restricted to one direction (Figure 4b) |
 | `runs/linattn.json`, `runs/linattn_rotated.json` | the linear-attention runs (inputs aligned with the axes, and rotated) |
 | `jobs.txt` | the command for every GPT-2 run |

@@ -10,6 +10,17 @@ from .train import D, EVAL_SEED, N, SHIFTS
 SEEDS = (10, 11, 12, 13, 14)
 ARMS = {"SGD": "sgd_s{}", "AdamW": "adamw_s{}", "Muon": "muon_s{}", "Muon, p = 1": "muon_pow1_lr0.0005_s{}",
         "Muon, p = 0": "muon_exact_s{}"}
+# The full-size learning-rate check (seed 10, 1,500 steps): each arm's rate in the main runs, and the log of every rate
+# tried. The rate is constant after warm-up, so the first 1,500 steps of the main run stand in for the rate used.
+LR_CHECK = {
+    "SGD": (0.1, {0.03: "garg_lr/sgd_lr0.03_s10", 0.1: "garg_scale/sgd_s10", 0.3: "garg_lr/sgd_lr0.3_s10"}),
+    "AdamW": (3e-4, {1e-4: "garg_lr/adamw_lr1e-4_s10", 3e-4: "garg_scale/adamw_s10",
+                     5e-4: "garg_lr/adamw_lr5e-4_s10", 1e-3: "garg_lr/adamw_lr1e-3_s10"}),
+    "Muon": (0.007, {0.0025: "garg_lr/muon_lr0.0025_s10", 0.007: "garg_scale/muon_s10",
+                     0.02: "garg_lr/muon_lr0.02_s10"}),
+    "Muon, p = 1": (5e-4, {1.5e-4: "garg_lr/muon_pow1_lr0.00015_s10", 5e-4: "garg_scale/muon_pow1_lr0.0005_s10",
+                           1.5e-3: "garg_lr/muon_pow1_lr0.0015_s10", 7e-3: "garg_lr/muon_pow1_lr0.007_s10"}),
+}
 
 
 class Run:

@@ -15,7 +15,7 @@ import torch  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
-from icl.analysis import (SEEDS, SHIFTS, at_excess, direction_at, frontier_rule, linattn,  # noqa: E402
+from icl.analysis import (LR_CHECK, SEEDS, SHIFTS, at_excess, direction_at, frontier_rule, linattn,  # noqa: E402
                           pcr_ridge_ratio, run)
 from icl.data import eval_prompts, spectrum  # noqa: E402
 from icl.estimators import at_every_k, pcr, ridge  # noqa: E402
@@ -310,9 +310,45 @@ def fig_train_loss():
     fig.savefig(f"{OUT}/fig_train_loss.pdf", metadata=NO_DATE)
 
 
+def rate_label(lr, sci):
+    """A learning rate as the paper writes it: 0.1 and 0.0025, or 3·10^-4 for the arms whose rates are small."""
+    if not sci:
+        return f"{lr:g}"
+    mantissa, exponent = f"{lr:.1e}".split("e")
+    mantissa = mantissa.rstrip("0").rstrip(".")
+    lead = "" if mantissa == "1" else mantissa + "{\\cdot}"
+    return f"${lead}10^{{{int(exponent)}}}$"
+
+
+def fig_lr(end=1500):
+    """Figure 7: the full-size learning-rate check (seed 10). Held-out error after 40 examples during the first 1,500
+    steps at every rate tried, with the rate used in the main runs drawn thick in the arm's colour."""
+    fig, axs = plt.subplots(1, len(LR_CHECK), figsize=(W, 2.0), sharey=True)
+    for k, (ax, (arm, (used, logs))) in enumerate(zip(axs, LR_CHECK.items())):
+        sci, higher = arm in ("AdamW", "Muon, p = 1"), 0
+        for lr in sorted(logs):
+            r = run(logs[lr])
+            keep = r.steps <= end
+            if lr == used:
+                ax.plot(r.steps[keep], r.err[keep], color=COL[arm], lw=1.9, zorder=3, label=rate_label(lr, sci) + " (used)")
+                continue
+            ls = (0, (1, 1.2)) if lr < used else [(0, (3.5, 1.5)), (0, (6, 1.5, 1, 1.5))][higher]
+            higher += lr > used
+            ax.plot(r.steps[keep], r.err[keep], color=INK2, lw=0.9, ls=ls, zorder=2, label=rate_label(lr, sci))
+        ax.set_yscale("log"); ax.set_ylim(0.004, 1.1)  # room below the curves for the legend
+        ax.set_yticks([0.01, 0.03, 0.1, 0.3, 1.0], ["0.01", "0.03", "0.1", "0.3", "1"]); ax.minorticks_off()
+        ax.set_xlim(0, end); ax.set_xticks([0, 500, 1000, 1500], ["0", "500", "1k", "1.5k"])
+        ax.set_xlabel("training step"); ax.set_title(f"({'abcd'[k]}) {NAME[arm]}")
+        ax.legend(frameon=False, loc="lower left", fontsize=6.5, handlelength=1.8, labelspacing=0.25, borderaxespad=0.2)
+        grid(ax)
+    axs[0].set_ylabel("held-out (validation) error")
+    fig.tight_layout(w_pad=0.6)
+    fig.savefig(f"{OUT}/fig_lr.pdf", metadata=NO_DATE)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for make in (fig_loss, fig_h1, fig_h2, fig_linattn, fig_train_loss):
+    for make in (fig_loss, fig_h1, fig_h2, fig_linattn, fig_train_loss, fig_lr):
         make()
         plt.close("all")
     print("wrote", ", ".join(sorted(os.listdir(OUT))))
