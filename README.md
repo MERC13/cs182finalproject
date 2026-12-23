@@ -1,14 +1,33 @@
 # Does the Optimizer Change Which Input Directions a Transformer Learns in Anisotropic In-Context Regression?
 
-Code and data for our CS 182 paper, *Does the Optimizer Change Which Input Directions a Transformer Learns in Anisotropic In-Context Regression?* We train a GPT-2 (Garg et al.'s
-12-layer model) and one-layer linear attention on in-context linear regression whose inputs vary much more along some
-directions than others, with SGD, AdamW and Muon, and compare the in-context predictor each one learns whenever they
-reach the same error, along training.
+Jonah Cha, Kevin Chu, Ethan Dao and Isabella Hsu · UC Berkeley CS 182, Fall 2026
+
+**Yes, it does.** We trained the same transformers with SGD, AdamW and Muon and compared them whenever they reached the
+same error. Muon got there in 3-4 times fewer steps than AdamW, and at the same error it had learned different input
+directions.
+
+![Left: validation error falls fastest with Muon. Right: Muon needs 610 steps to reach error 0.04, AdamW 2,030 and SGD 3,540.](figures/fig_loss.png)
+
+*Muon reaches error 0.04 in 610 steps, AdamW in 2,030 and SGD in 3,540.*
+
+![Left: at error 0.04, Muon scores higher than AdamW on input directions 12 to 15. Right: Muon's lead moves to rarer directions as the error falls.](figures/fig_h1.png)
+
+*At the same error, Muon is ahead on the directions still being learned, and its lead moves to rarer ones as training goes on.*
+
+The models are a GPT-2 (Garg et al.'s 12-layer model) and one-layer linear attention, trained on in-context linear
+regression whose inputs vary much more along some directions than others.
+
+## Get the code
 
 ```bash
-git clone --depth 1 https://github.com/MERC13/cs182finalproject   # about 1 GB, mostly final weights
+git clone --depth 1 --filter=blob:none --no-checkout https://github.com/MERC13/cs182finalproject
+cd cs182finalproject
+git sparse-checkout set --no-cone '/*' '!*.pt'   # everything but the weights, about 50 MB
+git checkout
 pip install -r requirements.txt
 ```
+
+For the final weights too, about 1 GB, use a plain `git clone --depth 1`.
 
 ## What the paper finds
 
